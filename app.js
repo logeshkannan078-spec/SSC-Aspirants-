@@ -1,55 +1,906 @@
-const $=id=>document.getElementById(id), subjects=['Maths','English','Reasoning','GK / GS'];
-const chapters={Maths:['Number System','Divisibility, LCM & HCF','Simplification & BODMAS','Fractions & Decimals','Surds & Indices','Percentage','Ratio & Proportion','Average','Profit & Loss','Discount','Simple & Compound Interest','Partnership','Mixture & Alligation','Time & Work','Pipes & Cisterns','Time, Speed & Distance','Trains & Boats','Algebra','Linear & Quadratic Equations','Geometry','Triangles & Circles','Mensuration 2D','Mensuration 3D','Trigonometry','Heights & Distances','Data Interpretation','Statistics & Probability'],English:['Parts of Speech','Nouns & Pronouns','Verbs & Tenses','Subject Verb Agreement','Articles & Determiners','Prepositions','Conjunctions','Adjectives & Adverbs','Active & Passive Voice','Direct & Indirect Speech','Error Spotting','Sentence Improvement','Fill in the Blanks','Cloze Test','Reading Comprehension','Synonyms & Antonyms','One Word Substitution','Idioms & Phrases','Spelling','Para Jumbles'],Reasoning:['Analogy','Classification','Number Series','Alphabet Series','Coding Decoding','Blood Relations','Direction Sense','Order & Ranking','Syllogism','Venn Diagrams','Seating Arrangement','Puzzles','Mathematical Operations','Missing Number','Statement & Conclusions','Nonverbal Series','Mirror & Water Images','Paper Folding & Cutting','Embedded Figures','Figure Counting'], 'GK / GS':['Ancient Indian History','Medieval Indian History','Modern Indian History','Indian Polity & Constitution','Geography of India','World Geography','Indian Economy','Physics','Chemistry','Biology','Environment & Ecology','General Science','Computer Awareness','Art & Culture','Static GK','Current Affairs','Government Schemes','Sports & Awards']};
-const KEY='ssc_daily_track_v1'; const today=()=>new Date().toLocaleDateString('en-CA'); const dateAdd=(s,n)=>{let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};const fmt=s=>new Date(s+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});const weekStart=s=>{let d=new Date(s+'T12:00:00'),w=d.getDay();d.setDate(d.getDate()-((w+6)%7));return d.toLocaleDateString('en-CA')};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({days:{},topics:[],syllabus:{},revisions:{},mocks:[],sundays:{},mistakes:[],updatedAt:0});let data;try{data={...fresh(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{data=fresh()}let cloud={db:null,auth:null,user:null,doc:null,getDoc:null,setDoc:null,onAuthStateChanged:null,signInWithPopup:null,GoogleAuthProvider:null,signOut:null},syncTimer,dirty=false;let cloudStatus='Local save active';
-function status(s){cloudStatus=s;$('syncBadge').textContent='● '+s;$('saveStatus').textContent=s}function save(){data.updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(data));dirty=true;status(cloud.user?'Saved locally • cloud pending':'Saved locally');clearTimeout(syncTimer);if(cloud.user)syncTimer=setTimeout(()=>syncCloud(),1100);render()}function syncCloud(){if(!cloud.user||!cloud.db)return;status('Syncing…');let snapshot=JSON.parse(JSON.stringify(data));return cloud.setDoc(cloud.doc(cloud.db,'users',cloud.user.uid,'app','main'),snapshot).then(()=>{dirty=false;status('Saved online ✓')}).catch(e=>status('Cloud error: '+e.message))}
-const makeId=()=>crypto.randomUUID?.()||String(Date.now()+Math.random());const plan=mode=>mode==='12'?{Maths:5,English:3,Reasoning:2,'GK / GS':2}:{Maths:4,English:2,Reasoning:2,'GK / GS':2};const hours=d=>subjects.reduce((a,s)=>a+Number(d?.hours?.[s]||0),0);const sum=arr=>arr.reduce((a,b)=>a+b,0);const dayList=()=>Object.entries(data.days).sort((a,b)=>b[0].localeCompare(a[0]));const percent=(n,d)=>d?Math.round(n/d*100):0;
-function go(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===id));document.querySelectorAll('.nav button').forEach(v=>v.classList.toggle('active',v.dataset.tab===id));render();window.scrollTo({top:0,behavior:'smooth'})}window.go=go;
-const nav=[['home','🏠 Home'],['daily','🕒 Daily Log'],['topics','📘 Topics'],['revision','🔁 Revision'],['tests','📝 Tests'],['mistakes','📒 Mistakes'],['analytics','📈 Analytics'],['history','🗓️ History'],['settings','⚙️ Settings']];$('nav').innerHTML=nav.map(([id,label],i)=>`<button data-tab="${id}" class="${i?'':'active'}">${label}</button>`).join('');document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-const selectOptions=subjects.map(s=>`<option>${esc(s)}</option>`).join('');['topicSubject','mistakeSubject'].forEach(id=>$(id).innerHTML=selectOptions);$('historySubject').innerHTML+=selectOptions;
-['homeDate','dayDate','topicDate','revisionDate','mockDate'].forEach(id=>$(id).value=today());let nextSun=new Date(today()+'T12:00:00');nextSun.setDate(nextSun.getDate()+(7-nextSun.getDay())%7);$('sundayDate').value=nextSun.toLocaleDateString('en-CA');$('historyMonth').value=today().slice(0,7);
-$('hourInputs').innerHTML=subjects.map(s=>`<label class="field">${esc(s)} — actual hours<input type="number" id="hours_${subjects.indexOf(s)}" min="0" max="24" step="0.25" placeholder="0"></label>`).join('');$('sundayInputs').innerHTML=subjects.map((s,i)=>`<label class="field">${esc(s)} (/50)<input type="number" id="sun_${i}" min="0" max="50" step="0.01" placeholder="0"></label>`).join('');
-function render(){let d=data.days[$('homeDate').value]||{mode:$('homeMode').value,hours:{}};let todayHours=hours(d),target=Number(d.mode||$('homeMode').value);$('metrics').innerHTML=[['Study hours',todayHours.toFixed(2)+' / '+target,'Today’s progress'],['Topics studied',data.topics.filter(t=>t.date===$('homeDate').value).length,'On selected date'],['Revisions pending',pending($('homeDate').value).length,'Due or overdue'],['Mock tests',data.mocks.length,'Total recorded']].map(([label,value,sub])=>`<div class="card"><div class="muted">${label}</div><div class="metric purple">${value}</div><div class="muted">${sub}</div></div>`).join('');$('homeMode').value=d.mode||'10';$('planBars').innerHTML=subjects.map(s=>{let n=Number(d.hours?.[s]||0),goal=plan(d.mode||'10')[s];return `<div class="section"><div class="between"><b>${esc(s)}</b><small>${n} / ${goal} hrs</small></div><div class="bar"><span style="width:${Math.min(100,percent(n,goal))}%"></span></div></div>`}).join('');const quotes=['Small daily progress becomes big results.','Consistency beats occasional intensity.','Review your mistakes; they are your next lesson.','One topic at a time, one day at a time.','Measure progress, not perfection.'];$('quote').textContent='“'+quotes[new Date($('homeDate').value+'T12:00:00').getDate()%quotes.length]+'”';let p=pending($('homeDate').value);$('homeRevisions').innerHTML=p.length?p.slice(0,3).map(x=>`<div class="item tiny">${esc(x.t.subject)} • ${esc(x.t.name)} <span class="badge">Day ${x.n}</span></div>`).join(''):`<div class="empty">No pending revisions for this date.</div>`;$('recent').innerHTML=dayList().slice(0,5).map(([date,d])=>`<div class="scoreline"><span>${fmt(date)}</span><b>${hours(d).toFixed(2)} hrs</b></div>`).join('')||'<div class="empty">Start by saving your first daily log.</div>';$('focus').innerHTML=focusHtml();renderTopics();renderRevision();renderTests();renderMistakes();renderAnalytics();renderHistory();renderV2();renderTimetable()}
-function loadDay(){let d=data.days[$('dayDate').value]||{mode:'10',hours:{}};$('dayMode').value=d.mode;subjects.forEach((s,i)=>$('hours_'+i).value=d.hours[s]??'');$('dayNotes').value=d.notes||''}function saveDay(){let hrs={},total=0;for(let [i,s] of subjects.entries()){let raw=$('hours_'+i).value;let n=raw===''?0:Number(raw);if(!Number.isFinite(n)||n<0||n>24)return alert('Enter valid study hours between 0 and 24.');hrs[s]=n;total+=n}if(total>24)return alert('Total study hours cannot exceed 24 per day.');data.days[$('dayDate').value]={mode:$('dayMode').value,hours:hrs,notes:$('dayNotes').value.trim()};save();alert('Daily record saved!')} $('dayDate').onchange=loadDay;$('saveDay').onclick=saveDay;$('homeDate').onchange=()=>{let d=data.days[$('homeDate').value];if(d)$('homeMode').value=d.mode;render()};$('homeMode').onchange=()=>{let date=$('homeDate').value;data.days[date]??={mode:$('homeMode').value,hours:{},notes:''};data.days[date].mode=$('homeMode').value;save()};loadDay();
-function chapterOptions(){let s=$('topicSubject').value;$('topicChapter').innerHTML=chapters[s].map(x=>`<option>${esc(x)}</option>`).join('')} $('topicSubject').onchange=chapterOptions;chapterOptions();$('topicDate').onchange=renderTopics;
-$('addTopic').onclick=()=>{let name=$('customTopic').value.trim()||$('topicChapter').value,subject=$('topicSubject').value,date=$('topicDate').value;if(!name||!date)return alert('Select a topic and date.');if(data.topics.some(t=>t.name===name&&t.subject===subject&&t.date===date))return alert('This topic is already recorded for this date.');data.topics.push({id:makeId(),name,subject,date});data.syllabus[subject+'|'+name]='In progress';$('customTopic').value='';save()};
-function renderTopics(){let date=$('topicDate').value;let list=data.topics.filter(t=>t.date===date);$('topicList').innerHTML=list.length?list.map(t=>`<div class="item"><div class="itemrow"><div><b>${esc(t.name)}</b><div class="muted">${esc(t.subject)} • ${fmt(t.date)}</div></div><button class="btn danger" data-remove-topic="${esc(t.id)}">Delete</button></div></div>`).join(''):'<div class="empty">No topics entered for this date.</div>';document.querySelectorAll('[data-remove-topic]').forEach(el=>el.onclick=()=>{if(confirm('Delete this topic and its revision schedule?')){data.topics=data.topics.filter(t=>t.id!==el.dataset.removeTopic);[1,4,7].forEach(n=>delete data.revisions[el.dataset.removeTopic+'_'+n]);save()}})}
-function pending(date){let out=[];data.topics.forEach(t=>[1,4,7].forEach(n=>{let due=dateAdd(t.date,n),key=t.id+'_'+n;if(due<=date&&!data.revisions[key])out.push({t,n,due,key})}));return out.sort((a,b)=>a.due.localeCompare(b.due))}function renderRevision(){let arr=pending($('revisionDate').value);$('revisionList').innerHTML=arr.length?arr.map(x=>`<div class="item itemrow"><div><b>${esc(x.t.name)}</b><div class="muted">${esc(x.t.subject)} • Day ${x.n} • Due ${fmt(x.due)}</div></div><button class="btn alt" data-revise="${esc(x.key)}">Mark revised ✓</button></div>`).join(''):'<div class="empty">All revisions up to this date are completed!</div>';document.querySelectorAll('[data-revise]').forEach(b=>b.onclick=()=>{data.revisions[b.dataset.revise]=today();save()})}$('revisionDate').onchange=renderRevision;
-$('saveMock').onclick=()=>{let date=$('mockDate').value,max=Number($('mockMax').value),score=Number($('mockScore').value);if(!$('mockScore').value||!Number.isFinite(score)||!Number.isFinite(max)||max<=0||score<0||score>max)return alert('Enter a valid score and maximum marks.');let counts=['mockCorrect','mockWrong','mockSkipped'].map(id=>$(id).value===''?null:Number($(id).value));if(counts.some(x=>x!==null&&(!Number.isInteger(x)||x<0)))return alert('Answer counts must be non-negative whole numbers.');data.mocks.push({id:makeId(),date,name:$('mockName').value.trim()||'Daily mock',score,max,correct:counts[0],wrong:counts[1],skipped:counts[2],notes:$('mockNotes').value.trim()});$('mockScore').value='';save();alert('Mock score saved')};
-function sundayTopics(){let sunday=$('sundayDate').value,from=dateAdd(sunday,-6),to=dateAdd(sunday,-1);let topics=data.topics.filter(t=>t.date>=from&&t.date<=to);$('weeklyTopics').innerHTML=topics.length?subjects.map(s=>{let arr=[...new Set(topics.filter(t=>t.subject===s).map(t=>t.name))];return arr.length?`<div class="item"><b>${esc(s)}</b><div class="muted">${arr.map(esc).join(' • ')}</div></div>`:''}).join(''):'<div class="empty">No topics recorded Monday–Saturday before this Sunday.</div>';let record=data.sundays[sunday];subjects.forEach((s,i)=>$('sun_'+i).value=record?.scores?.[s]??'')}$('sundayDate').onchange=sundayTopics;$('saveSunday').onclick=()=>{let date=$('sundayDate').value;if(new Date(date+'T12:00:00').getDay()!==0)return alert('Choose a Sunday date.');let scores={};for(let [i,s] of subjects.entries()){let v=$('sun_'+i).value;if(v===''||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>50)return alert('Enter all four scores between 0 and 50.');scores[s]=Number(v)}data.sundays[date]={scores};save();alert('Sunday test saved')};
-function renderTests(){sundayTopics();let arr=[...data.mocks.map(m=>({...m,type:'mock'})),...Object.entries(data.sundays).map(([date,x])=>({date,...x,type:'sunday',id:date}))].sort((a,b)=>b.date.localeCompare(a.date));$('testHistory').innerHTML=arr.length?arr.map(x=>{let total=x.type==='mock'?x.score:sum(Object.values(x.scores));let accuracy=x.type==='mock'&&x.correct!==null&&x.wrong!==null&&x.correct+x.wrong>0?` • Accuracy ${percent(x.correct,x.correct+x.wrong)}%`:'';return `<div class="item itemrow"><div><b>${esc(x.type==='mock'?x.name:'Sunday weekly test')}</b><div class="muted">${fmt(x.date)} • ${total} / ${x.type==='mock'?x.max:200}${accuracy}</div></div><button class="btn danger" data-delete-test="${esc(x.type+'|'+x.id)}">Delete</button></div>`}).join(''):'<div class="empty">No test scores yet.</div>';document.querySelectorAll('[data-delete-test]').forEach(b=>b.onclick=()=>{if(!confirm('Delete this test result?'))return;let [type,id]=b.dataset.deleteTest.split('|');if(type==='mock')data.mocks=data.mocks.filter(m=>m.id!==id);else delete data.sundays[id];save()})}
-$('saveMistake').onclick=()=>{let topic=$('mistakeTopic').value.trim(),text=$('mistakeText').value.trim();if(!topic||!text)return alert('Enter a topic and mistake summary.');data.mistakes.push({id:makeId(),date:today(),subject:$('mistakeSubject').value,topic,text,lesson:$('mistakeLesson').value.trim()});['mistakeTopic','mistakeText','mistakeLesson'].forEach(id=>$(id).value='');save()};function renderMistakes(){$('mistakeList').innerHTML=data.mistakes.length?data.mistakes.slice().reverse().map(m=>`<div class="item"><div class="itemrow"><b>${esc(m.subject)} • ${esc(m.topic)}</b><button class="btn danger" data-delete-mistake="${esc(m.id)}">Delete</button></div><p>${esc(m.text)}</p><div class="muted">Lesson: ${esc(m.lesson||'Not entered')} • ${fmt(m.date)}</div></div>`).join(''):'<div class="empty">Your mistake notebook is empty.</div>';document.querySelectorAll('[data-delete-mistake]').forEach(b=>b.onclick=()=>{if(confirm('Delete this mistake?')){data.mistakes=data.mistakes.filter(m=>m.id!==b.dataset.deleteMistake);save()}})}
-function weekStats(start){let end=dateAdd(start,6),entries=Object.entries(data.days).filter(([date])=>date>=start&&date<=end),hrs=sum(entries.map(([,d])=>hours(d))),target=sum(entries.map(([,d])=>Number(d.mode))),mocks=data.mocks.filter(m=>m.date>=start&&m.date<=end),suns=Object.entries(data.sundays).filter(([date])=>date>=start&&date<=end),marks=[...mocks.map(m=>percent(m.score,m.max)),...suns.map(([,v])=>sum(Object.values(v.scores))/2)];return {hrs,target,days:entries.length,mocks:marks.length,average:marks.length?sum(marks)/marks.length:null}}
-function change(a,b,unit=''){if(b===null||a===null)return 'Not enough data';let delta=a-b;return `<span class="${delta>0?'green':delta<0?'red':'purple'}">${delta>0?'▲ +':delta<0?'▼ ': '— '}${delta.toFixed(1)}${unit}</span>`}
-function bars(entries,format){let max=Math.max(1,...entries.map(x=>x.value));return `<div class="chart">${entries.map(x=>`<div class="chartcol"><div class="chartlabel">${format(x.value)}</div><div class="chartbar" style="height:${Math.max(2,x.value/max*125)}px"></div><div class="chartlabel">${esc(x.label)}</div></div>`).join('')}</div>`}
-function focusHtml(){let stats=weekStats(weekStart(today()));let remaining=Object.entries(plan('10')).map(([s,n])=>({s,actual:sum(Object.values(data.days).filter((_,i)=>true).map(d=>Number(d.hours?.[s]||0)))})).sort((a,b)=>a.actual-b.actual);return `<p><b>${stats.hrs.toFixed(1)} hours</b> logged this week across ${stats.days} day(s).</p><p class="muted">Your study plan is a guide, not a requirement to study beyond your limits. Include rest and breaks.</p><button class="btn alt" onclick="go('analytics')">See weekly analysis →</button>`}
-function renderAnalytics(){let start=weekStart(today()),prev=dateAdd(start,-7),now=weekStats(start),before=weekStats(prev),dates=Array.from({length:7},(_,i)=>dateAdd(start,i));let all=[...data.mocks.map(m=>({date:m.date,pct:percent(m.score,m.max)})),...Object.entries(data.sundays).map(([date,v])=>({date,pct:sum(Object.values(v.scores))/2}))];let weekly=Array.from({length:6},(_,i)=>{let w=dateAdd(start,(i-5)*7),a=all.filter(m=>m.date>=w&&m.date<=dateAdd(w,6));return {label:fmt(w).slice(0,6),value:a.length?sum(a.map(m=>m.pct))/a.length:0}});$('analyticsMetrics').innerHTML=[['Hours this week',now.hrs.toFixed(1)],['Study days',now.days],['Tests this week',now.mocks],['Average test %',now.average===null?'—':now.average.toFixed(1)+'%']].map(([k,v])=>`<div class="card"><div class="muted">${k}</div><div class="metric purple">${v}</div></div>`).join('');$('studyChart').innerHTML=bars(dates.map(date=>({label:fmt(date).slice(0,6),value:hours(data.days[date])})),v=>v.toFixed(1)+'h');$('mockChart').innerHTML=bars(weekly,v=>Math.round(v)+'%');$('weeklyComparison').innerHTML=`<div class="scoreline"><span>Study hours</span><b>${change(now.hrs,before.hrs,' hrs')}</b></div><div class="scoreline"><span>Logged study days</span><b>${change(now.days,before.days)}</b></div><div class="scoreline"><span>Average test score</span><b>${change(now.average,before.average,'%')}</b></div><p class="muted">Current week compared with previous Monday–Sunday week. A missing test average is not counted as zero.</p>`;let subjectHours=subjects.map(s=>({s,h:sum(Object.entries(data.days).filter(([date])=>date>=start&&date<=dateAdd(start,6)).map(([,d])=>Number(d.hours?.[s]||0)))})).sort((a,b)=>a.h-b.h);$('recommendations').innerHTML=`<p>• Review pending topics: <b>${pending(today()).length}</b> revision(s).</p><p>• Least logged subject this week: <b>${esc(subjectHours[0].s)}</b> (${subjectHours[0].h.toFixed(1)} hrs).</p><p>• Review your mistake notebook before Sunday: <b>${data.mistakes.length}</b> saved lesson(s).</p><p class="muted">Suggestions use logged data, not AI-generated exam predictions.</p>`}
-function renderHistory(){let month=$('historyMonth').value,s=$('historySubject').value;let days=dayList().filter(([date])=>date.startsWith(month));$('historyList').innerHTML=days.length?days.map(([date,d])=>`<div class="item"><div class="itemrow"><div><b>${fmt(date)}</b><div class="muted">${hours(d).toFixed(2)} / ${d.mode} hrs • ${esc(d.notes||'No notes')}</div></div><div class="actions"><button class="btn alt" data-edit-day="${date}">Edit</button><button class="btn danger" data-delete-day="${date}">Delete</button></div></div><div class="tiny muted">${subjects.filter(x=>s==='All'||s===x).map(x=>`${esc(x)}: ${Number(d.hours?.[x]||0)}h`).join(' • ')}</div></div>`).join(''):'<div class="empty">No daily records for this month.</div>';document.querySelectorAll('[data-edit-day]').forEach(b=>b.onclick=()=>{$('dayDate').value=b.dataset.editDay;loadDay();go('daily')});document.querySelectorAll('[data-delete-day]').forEach(b=>b.onclick=()=>{if(confirm('Delete this daily study record?')){delete data.days[b.dataset.deleteDay];save()}})}$('historyMonth').onchange=renderHistory;$('historySubject').onchange=renderHistory;
-$('exportData').onclick=()=>{let blob=new Blob([JSON.stringify({app:'SSC Daily Track',version:1,exportedAt:new Date().toISOString(),data},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ssc-daily-track-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};$('importData').onchange=async e=>{let file=e.target.files?.[0];if(!file)return;try{let parsed=JSON.parse(await file.text());if(parsed.app!=='SSC Daily Track'||!parsed.data||typeof parsed.data.days!=='object'||!Array.isArray(parsed.data.topics))throw Error('Not a valid SSC Daily Track backup');if(!confirm('Replace all local records with this backup? Export a backup first if needed.'))return;data={...fresh(),...parsed.data,updatedAt:Date.now()};localStorage.setItem(KEY,JSON.stringify(data));status('Backup imported locally • cloud not updated');loadDay();render();alert('Backup imported. Use Sync now only if you want to upload this imported data.')}catch(err){alert(err.message)}e.target.value=''};
-async function connectFirebase(){let config;try{let raw=$('firebaseConfig').value.trim();if(!raw)throw Error('Paste your Firebase web configuration JSON first.');raw=raw.replace(/^const\s+firebaseConfig\s*=\s*/,'').replace(/;\s*$/,'');config=JSON.parse(raw);if(!config.apiKey||!config.authDomain||!config.projectId||!config.appId)throw Error('Configuration needs apiKey, authDomain, projectId and appId.');}catch(e){return alert(e.message+' Use valid JSON with double-quoted property names.')}try{status('Connecting to Firebase…');let [a,f]=await Promise.all([import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')]);let {initializeApp,getApps,getApp}=await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js');let app=getApps().length?getApp():initializeApp(config);cloud={...cloud,db:f.getFirestore(app),auth:a.getAuth(app),doc:f.doc,getDoc:f.getDoc,setDoc:f.setDoc,onAuthStateChanged:a.onAuthStateChanged,signInWithPopup:a.signInWithPopup,GoogleAuthProvider:a.GoogleAuthProvider,signOut:a.signOut};localStorage.setItem('ssc_firebase_config',JSON.stringify(config));a.onAuthStateChanged(cloud.auth,async user=>{cloud.user=user;$('accountStatus').textContent=user?'Signed in: '+(user.email||'Google account'):'Not signed in';if(user){status('Checking cloud data…');try{let ref=f.doc(cloud.db,'users',user.uid,'app','main'),remote=await f.getDoc(ref);if(remote.exists()){let r=remote.data();if((r.updatedAt||0)>(data.updatedAt||0)){if(confirm('Cloud has newer records. Load them on this device?')){data={...fresh(),...r};localStorage.setItem(KEY,JSON.stringify(data));loadDay();render();status('Loaded from cloud ✓')}else status('Cloud is newer • manual sync required')}else if((r.updatedAt||0)<(data.updatedAt||0))status('Local records are newer • tap Sync now');else status('Saved online ✓')}else status('No cloud records yet • tap Sync now')}catch(e){status('Cloud read error: '+e.message)}}else status('Local save active')});alert('Firebase connected. Now tap Sign in with Google.')}catch(e){status('Firebase connection error');alert(e.message)}}$('connectFirebase').onclick=connectFirebase;$('loginGoogle').onclick=async()=>{if(!cloud.auth)return alert('Connect Firebase first.');try{await cloud.signInWithPopup(cloud.auth,new cloud.GoogleAuthProvider())}catch(e){alert('Google sign-in failed: '+e.message+' If popups are blocked on iPad, allow popups in Safari settings and try again.')}};$('logoutGoogle').onclick=async()=>{if(cloud.auth)await cloud.signOut(cloud.auth)};$('syncNow').onclick=()=>{if(!cloud.user)return alert('Connect Firebase and sign in first.');if(confirm('Upload this device’s current records to Firebase? This will replace the cloud copy.'))syncCloud()};
+import { firebaseConfig as fileFirebaseConfig } from './firebase-config.js';
 
-function renderV2(){
- const scores=[...data.mocks.map(m=>({date:m.date,score:200*Number(m.score)/Number(m.max||200)})),...Object.entries(data.sundays).map(([date,v])=>({date,score:sum(Object.values(v.scores||{}))}))].filter(x=>Number.isFinite(x.score)).sort((a,b)=>a.date.localeCompare(b.date));
- const latest=scores.slice(-5);let pred=$('predictionBox');if(pred){if(latest.length<2)pred.innerHTML='<p class="muted">Add at least two mock or Sunday test scores to see a trend-based estimate. No score is invented.</p>';else{let avg=sum(latest.map(x=>x.score))/latest.length,first=latest[0].score,last=latest[latest.length-1].score,trend=(last-first)/Math.max(1,latest.length-1),est=Math.max(0,Math.min(200,avg+trend));pred.innerHTML=`<div class="metric">${est.toFixed(0)} / 200</div><p>Estimated next mock score • recent ${latest.length} tests</p><p class="muted">Recent average: ${avg.toFixed(1)} / 200 • Trend: ${trend>=0?'+':''}${trend.toFixed(1)} marks per test</p><p class="muted">Simple trend estimate, not an exam score guarantee. Use several consistent mocks for a more useful trend.</p>`}}
- let box=$('subjectAnalysis');if(box){let days=Object.values(data.days);box.innerHTML=subjects.map(s=>{let total=sum(days.map(d=>Number(d.hours?.[s]||0))),topicCount=data.topics.filter(t=>t.subject===s).length,mistakeCount=data.mistakes.filter(m=>m.subject===s).length,weekly=sum(Object.entries(data.days).filter(([date])=>date>=dateAdd(today(),-6)&&date<=today()).map(([,d])=>Number(d.hours?.[s]||0)));let sundayScores=Object.values(data.sundays).map(v=>v.scores?.[s]).filter(v=>Number.isFinite(v));return `<div class="item"><div class="between"><b>${esc(s)}</b><b>${total.toFixed(1)}h logged</b></div><div class="muted">Last 7 days: ${weekly.toFixed(1)}h • Topics: ${topicCount} • Mistakes: ${mistakeCount}</div><div class="muted">Sunday test average: ${sundayScores.length?(sum(sundayScores)/sundayScores.length).toFixed(1)+'/50':'Not enough scores'}</div></div>`}).join('')}
- let rev=$('smartRevision');if(rev){let arr=pending($('revisionDate').value);let ranked=arr.map(x=>({...x,overdue:Math.max(0,Math.round((new Date($('revisionDate').value+'T12:00:00')-new Date(x.due+'T12:00:00'))/86400000))})).sort((a,b)=>b.overdue-a.overdue||a.due.localeCompare(b.due));rev.innerHTML=ranked.length?ranked.slice(0,8).map(x=>`<div class="item"><b>${esc(x.t.subject)} · ${esc(x.t.name)}</b><div class="muted">Day ${x.n} revision • ${x.overdue?x.overdue+' day(s) overdue':'Due today or earlier'} • ${fmt(x.due)}</div></div>`).join('')+'<p class="muted">Priority is based on overdue days; complete revisions using the list below.</p>':'<p class="muted">No pending revisions for the selected date.</p>'}
-}
-$('buildSundayPlan').onclick=()=>{let d=$('sundayDate').value;if(new Date(d+'T12:00:00').getDay()!==0)return alert('Choose a Sunday date in the Sunday weekly test section first.');let from=dateAdd(d,-6),to=dateAdd(d,-1),list=data.topics.filter(t=>t.date>=from&&t.date<=to),box=$('sundayBlueprint');box.innerHTML=`<p><b>Test date: ${fmt(d)}</b> • Suggested format: 100 questions / 200 marks</p>`+subjects.map(s=>{let ts=[...new Set(list.filter(t=>t.subject===s).map(t=>t.name))];return `<div class="item"><b>${esc(s)} — 25 questions / 50 marks</b><div class="muted">${ts.length?ts.map(esc).join(' • '):'No topics logged for this subject this week — add topics to personalize the plan.'}</div></div>`}).join('')+'<p class="muted">This is a topic-based test blueprint, not an automatically generated question paper. Enter your scores in the Sunday test section below.</p>'};
-
-try{let c=localStorage.getItem('ssc_firebase_config');if(c)$('firebaseConfig').value=c}catch{}render();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
-
-// Navigation is present in HTML, so it never disappears if another feature fails.
-document.querySelectorAll('[data-side-tab]').forEach(button => {
-  button.addEventListener('click', () => go(button.dataset.sideTab));
-});
-const originalGo = go;
-go = function(id) {
-  originalGo(id);
-  document.querySelectorAll('[data-side-tab]').forEach(button => {
-    button.classList.toggle('active', button.dataset.sideTab === id);
-  });
+const STORAGE_KEY = 'sscDailyTrack.v1';
+const FIREBASE_OVERRIDE_KEY = 'sscDailyTrack.firebaseConfig';
+const EXISTING_FIREBASE_KEY = 'ssc_firebase_config';
+const LEGACY_DATA_KEY = 'ssc_daily_track_v1';
+const SUBJECTS = ['Maths', 'English', 'GK', 'Reasoning', 'Test', 'Analysis'];
+const SUBJECT_COLORS = {
+  Maths: '#f5c542', English: '#5aa9ff', GK: '#35d99a',
+  Reasoning: '#c792ff', Test: '#ff9d5c', Analysis: '#ff6b9d'
 };
-window.go = go;
+const PLANS = {
+  10: {
+    targets: { Maths: 270, English: 90, GK: 90, Reasoning: 60, Test: 60, Analysis: 30 },
+    blocks: [
+      ['maths-concept', '7:00–9:00 AM', 'Maths', 'Maths Concept', 120],
+      ['maths-pyq', '9:30–11:00 AM', 'Maths', 'Maths Timed PYQ', 90],
+      ['reasoning', '11:15 AM–12:15 PM', 'Reasoning', 'Reasoning Practice', 60],
+      ['english', '1:00–2:30 PM', 'English', 'English Grammar + Vocab', 90],
+      ['gk', '2:45–4:15 PM', 'GK', 'GK / GS / Science / Computer', 90],
+      ['maths-drill', '4:30–5:30 PM', 'Maths', 'Maths Speed Drill', 60],
+      ['daily-test', '6:00–7:00 PM', 'Test', 'Daily Test (All Subjects)', 60],
+      ['analysis', '7:00–7:30 PM', 'Analysis', 'Test Analysis + Error Notebook', 30]
+    ]
+  },
+  12: {
+    targets: { Maths: 300, English: 120, GK: 120, Reasoning: 90, Test: 60, Analysis: 30 },
+    blocks: [
+      ['maths-concept', '7:00–9:00 AM', 'Maths', 'Maths Concept', 120],
+      ['maths-pyq', '9:30–11:00 AM', 'Maths', 'Maths Timed PYQ', 90],
+      ['reasoning', '11:15 AM–12:45 PM', 'Reasoning', 'Reasoning Practice', 90],
+      ['english', '1:30–3:30 PM', 'English', 'English Grammar + Vocab + RC', 120],
+      ['gk', '3:45–5:15 PM', 'GK', 'GK / GS / Science / Computer', 90],
+      ['maths-drill', '6:00–7:30 PM', 'Maths', 'Maths Speed Drill + PYQ', 90],
+      ['current-affairs', '7:30–8:00 PM', 'GK', 'Current Affairs + Schemes', 30],
+      ['daily-test', '8:30–9:30 PM', 'Test', 'Daily Test (All Subjects)', 60],
+      ['analysis', '9:30–10:00 PM', 'Analysis', 'Test Analysis + Error Notebook', 30]
+    ]
+  }
+};
 
-// Timetable display only; no changes to saved records.
-function renderTimetable(){const mode=$('homeMode').value;const rows=[["6:00–6:30 AM", "Wake up & freshen up", "Wake up & freshen up"], ["6:30–7:30 AM", "Maths concepts", "Maths concepts"], ["7:30–8:30 AM", "Breakfast & personal work", "Breakfast & personal work"], ["8:30–10:30 AM", "Maths practice", "Maths practice"], ["10:30–10:45 AM", "Break", "Break"], ["10:45–11:45 AM", "Maths PYQs", "Maths PYQs"], ["11:45 AM–12:45 PM", "Rest / personal time", "Maths PYQs"], ["12:45–2:15 PM", "English grammar & vocabulary", "English grammar & vocabulary"], ["2:15–3:00 PM", "Lunch & rest", "Lunch & rest"], ["3:00–3:30 PM", "English practice", "English practice"], ["3:30–4:30 PM", "Rest / personal time", "English practice"], ["4:30–5:00 PM", "Reasoning concepts", "Reasoning concepts"], ["5:00–5:30 PM", "Snacks & walking", "Snacks & walking"], ["5:30–7:00 PM", "Reasoning practice", "Reasoning practice"], ["7:00–9:00 PM", "GK / GS (include revision)", "GK / GS (include revision)"], ["9:00–9:30 PM", "Dinner", "Dinner"], ["9:30–10:00 PM", "Relax & prepare for sleep", "Relax & prepare for sleep"], ["10:00 PM–6:00 AM", "Sleep", "Sleep"]];const date=$('homeDate').value;const key='ssc_timetable_checks:'+date+':'+mode;let checked={};try{checked=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{};const isStudy=r=>/^(Maths|English|Reasoning|GK)/.test(r[mode==='12'?2:1]);$('studyTimetable').innerHTML=rows.map((r,i)=>{const activity=r[mode==='12'?2:1];return `<div class="scoreline" style="gap:12px;flex-wrap:wrap"><span>${r[0]}</span><b>${activity}</b>${isStudy(r)?`<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-timetable-check="${i}" ${checked[i]?'checked':''} style="width:22px;height:22px;accent-color:#22c55e"> <span>${checked[i]?'Completed':'Done'}</span></label>`:''}</div>`}).join('');$('studyTimetable').querySelectorAll('[data-timetable-check]').forEach(box=>{box.onchange=()=>{checked[box.dataset.timetableCheck]=box.checked;try{localStorage.setItem(key,JSON.stringify(checked))}catch{box.checked=!box.checked;return}box.nextElementSibling.textContent=box.checked?'Completed':'Done';}});$('timetableMode').textContent=mode+' hour target · optional planning guide';}
+const $ = (id) => document.getElementById(id);
+const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+const esc = (value = '') => String(value).replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+function localISO(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+function parseISO(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+function addDays(iso, days) {
+  const date = parseISO(iso);
+  date.setDate(date.getDate() + days);
+  return localISO(date);
+}
+function prettyDate(iso) {
+  return parseISO(iso).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+function fmtMins(mins) {
+  mins = Math.round(Number(mins) || 0);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (!h) return `${m}m`;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+function pct(part, total) {
+  return total > 0 ? Math.round((part / total) * 100) : 0;
+}
+
+function defaultState() {
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    settings: { mode: 12 },
+    checks: {},
+    studySessions: [],
+    revisions: [],
+    mocks: [],
+    sundayPlans: [],
+    mistakes: [],
+    legacySyllabus: {},
+    legacyImportedAt: null
+  };
+}
+function normalizeState(raw) {
+  const base = defaultState();
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    settings: { ...base.settings, ...(raw.settings || {}) },
+    checks: raw.checks && typeof raw.checks === 'object' ? raw.checks : {},
+    studySessions: Array.isArray(raw.studySessions) ? raw.studySessions : [],
+    revisions: Array.isArray(raw.revisions) ? raw.revisions : [],
+    mocks: Array.isArray(raw.mocks) ? raw.mocks : [],
+    sundayPlans: Array.isArray(raw.sundayPlans) ? raw.sundayPlans : [],
+    mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : [],
+    legacySyllabus: raw.legacySyllabus && typeof raw.legacySyllabus === 'object' ? raw.legacySyllabus : {},
+    legacyImportedAt: raw.legacyImportedAt || null
+  };
+}
+function loadLocal() {
+  try { return normalizeState(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
+  catch { return defaultState(); }
+}
+
+let state = loadLocal();
+let selectedDate = localISO();
+let cloud = { ready: false, user: null, saveTimer: null, saveDoc: null };
+
+function saveState(message) {
+  state.updatedAt = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (cloud.user && cloud.saveDoc) {
+    setSync('Saving to cloud…');
+    clearTimeout(cloud.saveTimer);
+    cloud.saveTimer = setTimeout(async () => {
+      try {
+        await cloud.saveDoc(state);
+        setSync('Cloud saved ✓', 'good');
+      } catch (error) {
+        console.error(error);
+        setSync('Cloud save failed — local saved', 'bad');
+      }
+    }, 600);
+  }
+  renderAll();
+  if (message) toast(message);
+}
+function setSync(text, kind = '') {
+  const el = $('syncStatus');
+  el.textContent = text;
+  el.className = `pill ${kind || 'muted'}`;
+}
+let toastTimer;
+function toast(message) {
+  const el = $('toast');
+  el.textContent = message;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function legacySubject(subject) {
+  return subject === 'GK / GS' ? 'GK' : subject;
+}
+function migrateLegacyData(old) {
+  if (!old || typeof old !== 'object') return 0;
+  let imported = 0;
+  const hasId = (list, id) => list.some((item) => item.id === id);
+
+  Object.entries(old.days || {}).forEach(([date, day]) => {
+    Object.entries(day?.hours || {}).forEach(([rawSubject, hours]) => {
+      const minutes = Math.round((Number(hours) || 0) * 60);
+      if (!minutes) return;
+      const subject = legacySubject(rawSubject);
+      const id = `legacy-day-${date}-${subject}`;
+      if (hasId(state.studySessions, id)) return;
+      state.studySessions.push({
+        id, date, subject, topic: 'Daily study (imported)', minutes,
+        questions: 0, correct: 0, notes: day.notes || 'Imported from existing SSC Daily Track',
+        createdAt: `${date}T12:00:00.000Z`
+      });
+      imported += 1;
+    });
+  });
+
+  (old.topics || []).forEach((topic) => {
+    const id = `legacy-topic-${topic.id || `${topic.date}-${topic.subject}-${topic.name}`}`;
+    if (hasId(state.revisions, id)) return;
+    const doneStages = [1, 4, 7].filter((n) => old.revisions?.[`${topic.id}_${n}`]).length;
+    state.revisions.push({
+      id, subject: legacySubject(topic.subject), topic: topic.name,
+      learnedDate: topic.date, notes: 'Imported from existing SSC Daily Track',
+      stage: Math.min(doneStages, 3),
+      status: doneStages >= 3 ? 'completed' : 'active',
+      completedDates: [], createdAt: `${topic.date}T12:00:00.000Z`
+    });
+    imported += 1;
+  });
+
+  (old.mocks || []).forEach((mock) => {
+    const id = `legacy-mock-${mock.id || `${mock.date}-${mock.name}`}`;
+    if (hasId(state.mocks, id)) return;
+    state.mocks.push({
+      id, date: mock.date, exam: 'SSC CGL', type: 'Full Mock', subject: 'Mixed',
+      name: mock.name || 'Imported mock', score: Number(mock.score) || 0,
+      totalMarks: Number(mock.max) || 200, timeMinutes: '',
+      attempted: (Number(mock.correct) || 0) + (Number(mock.wrong) || 0),
+      correct: Number(mock.correct) || 0, wrong: Number(mock.wrong) || 0,
+      skipped: Number(mock.skipped) || 0, weakTopics: '', notes: mock.notes || '',
+      createdAt: `${mock.date}T12:00:00.000Z`
+    });
+    imported += 1;
+  });
+
+  Object.entries(old.sundays || {}).forEach(([date, sunday]) => {
+    const id = `legacy-sunday-${date}`;
+    if (hasId(state.sundayPlans, id)) return;
+    const scores = Object.entries(sunday?.scores || {})
+      .map(([subject, score]) => `${legacySubject(subject)} ${score}/50`).join(', ');
+    const total = Object.values(sunday?.scores || {}).reduce((sum, score) => sum + (Number(score) || 0), 0);
+    state.sundayPlans.push({
+      id, date, fullMock: 'Sunday weekly test (imported)', sectionals: scores,
+      revisionTopics: '', targetScore: total, totalMarks: 200,
+      notes: 'Imported Sunday subject scores', done: true
+    });
+    imported += 1;
+  });
+
+  (old.mistakes || []).forEach((mistake) => {
+    const id = `legacy-mistake-${mistake.id || `${mistake.date}-${mistake.topic}`}`;
+    if (hasId(state.mistakes, id)) return;
+    state.mistakes.push({ ...mistake, id, subject: legacySubject(mistake.subject) });
+    imported += 1;
+  });
+
+  if (old.syllabus && typeof old.syllabus === 'object') {
+    state.legacySyllabus = { ...old.syllabus, ...state.legacySyllabus };
+  }
+  return imported;
+}
+function migrateLegacyLocal() {
+  if (state.legacyImportedAt) return;
+  try {
+    const old = JSON.parse(localStorage.getItem(LEGACY_DATA_KEY));
+    const imported = migrateLegacyData(old);
+    state.legacyImportedAt = new Date().toISOString();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (imported) setTimeout(() => toast(`Existing app-la irundhu ${imported} records import panniten ✓`), 400);
+  } catch {
+    state.legacyImportedAt = new Date().toISOString();
+  }
+}
+
+function sessionsOn(date) {
+  return state.studySessions.filter((s) => s.date === date);
+}
+function minutesOn(date, subject) {
+  return sessionsOn(date)
+    .filter((s) => !subject || s.subject === subject)
+    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+}
+function minutesBetween(fromISO, toISO, subject) {
+  return state.studySessions
+    .filter((s) => s.date >= fromISO && s.date <= toISO && (!subject || s.subject === subject))
+    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+}
+function revisionDueDate(rev) {
+  if (rev.status === 'completed') return null;
+  return addDays(rev.learnedDate, [1, 4, 7][rev.stage || 0]);
+}
+function dueRevisions() {
+  const today = localISO();
+  return state.revisions
+    .filter((r) => r.status !== 'completed' && revisionDueDate(r) <= today)
+    .sort((a, b) => revisionDueDate(a).localeCompare(revisionDueDate(b)));
+}
+function nextSundayISO(from = new Date()) {
+  const date = new Date(from.getFullYear(), from.getMonth(), from.getDate(), 12);
+  const add = (7 - date.getDay()) % 7;
+  date.setDate(date.getDate() + add);
+  return localISO(date);
+}
+
+function renderDashboard() {
+  const mode = Number(state.settings.mode) === 10 ? 10 : 12;
+  const plan = PLANS[mode];
+  const totalTarget = Object.values(plan.targets).reduce((a, b) => a + b, 0);
+  const done = minutesOn(selectedDate);
+  $('dashDate').value = selectedDate;
+  $('dashTitle').textContent = selectedDate === localISO() ? 'Today' : prettyDate(selectedDate);
+  $('dashSubtitle').textContent = `${prettyDate(selectedDate)} • ${mode}-hour mode • Bath 6:30 AM • Evening walk 5:30–6:00 PM • Sleep 10:00 PM`;
+  $('mode10').classList.toggle('active', mode === 10);
+  $('mode12').classList.toggle('active', mode === 12);
+  $('todayHours').textContent = fmtMins(done);
+  $('todayTarget').textContent = ` / ${fmtMins(totalTarget)}`;
+  $('todayBar').style.width = `${Math.min(100, pct(done, totalTarget))}%`;
+  $('todayPercent').textContent = `${pct(done, totalTarget)}% completed • ${fmtMins(Math.max(0, totalTarget - done))} remaining`;
+
+  $('subjectTargets').innerHTML = SUBJECTS.map((subject) => {
+    const target = plan.targets[subject];
+    const actual = minutesOn(selectedDate, subject);
+    return `<article class="card target-card">
+      <div class="subject"><span class="dot" style="background:${SUBJECT_COLORS[subject]}"></span>${subject}</div>
+      <div class="hours">${fmtMins(actual)}</div>
+      <div class="muted small">Target ${fmtMins(target)} • ${pct(actual, target)}%</div>
+      <div class="mini-progress"><div style="width:${Math.min(100, pct(actual, target))}%;background:${SUBJECT_COLORS[subject]}"></div></div>
+    </article>`;
+  }).join('');
+
+  const checked = new Set(state.checks[selectedDate] || []);
+  $('checkSummary').textContent = `${checked.size}/${plan.blocks.length} done`;
+  $('timetableList').innerHTML = plan.blocks.map(([id, time, subject, label, mins]) => `
+    <label class="item check-item ${checked.has(id) ? 'done' : ''}">
+      <span class="check-main">
+        <input type="checkbox" data-check-block="${id}" ${checked.has(id) ? 'checked' : ''}>
+        <span><h4>${esc(label)}</h4><p>${time} • ${subject}</p></span>
+      </span>
+      <span class="pill">${fmtMins(mins)}</span>
+    </label>`).join('');
+
+  const due = dueRevisions();
+  $('dueBadge').textContent = due.length;
+  $('dueBadge').classList.toggle('hidden', due.length === 0);
+  $('dashRevisions').innerHTML = due.length ? due.slice(0, 5).map(revisionItem).join('')
+    : '<div class="empty">Revision due illa. Super, queue clear.</div>';
+
+  const sunday = nextSundayISO();
+  const planForSunday = state.sundayPlans.find((p) => p.date === sunday)
+    || [...state.sundayPlans].filter((p) => p.date >= localISO()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  $('dashSunday').innerHTML = planForSunday ? `
+    <div class="item"><div><h4>${prettyDate(planForSunday.date)}</h4>
+    <p>${esc(planForSunday.fullMock || 'Full mock not set')}</p>
+    <p>${esc(planForSunday.sectionals || '')}</p></div>
+    <span class="pill">Target ${esc(planForSunday.targetScore || '—')}/${esc(planForSunday.totalMarks || '—')}</span></div>`
+    : `<div class="empty">Next Sunday (${prettyDate(sunday)}) plan innum create pannala.</div>`;
+
+  const latest = [...state.mocks].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
+  $('dashMocks').innerHTML = latest.length ? latest.map(mockItem).join('')
+    : '<div class="empty">Mock score innum add pannala.</div>';
+}
+
+function revisionItem(rev) {
+  const due = revisionDueDate(rev);
+  const today = localISO();
+  const stageLabel = ['Day 1', 'Day 4', 'Day 7'][rev.stage || 0] || 'Done';
+  const status = rev.status === 'completed' ? 'Completed'
+    : due < today ? `Overdue • ${prettyDate(due)}`
+    : due === today ? 'Due today' : `Due ${prettyDate(due)}`;
+  return `<div class="item ${rev.status === 'completed' ? 'done' : due < today ? 'overdue' : ''}">
+    <div>
+      <h4><span class="dot" style="background:${SUBJECT_COLORS[rev.subject] || '#fff'}"></span>${esc(rev.topic)}</h4>
+      <p>${esc(rev.subject)} • Learned ${prettyDate(rev.learnedDate)} • ${stageLabel} revision</p>
+      <p>${status}${rev.notes ? ` • ${esc(rev.notes)}` : ''}</p>
+    </div>
+    <div class="item-actions">
+      ${rev.status !== 'completed' ? `<button class="icon-btn" data-revision-done="${rev.id}" type="button">Done ✓</button>` : ''}
+      <button class="icon-btn" data-delete-revision="${rev.id}" type="button">Delete</button>
+    </div>
+  </div>`;
+}
+
+function mockItem(mock) {
+  const scorePct = pct(Number(mock.score), Number(mock.totalMarks));
+  const accuracy = pct(Number(mock.correct), Number(mock.correct) + Number(mock.wrong));
+  return `<div class="item">
+    <div>
+      <h4>${esc(mock.name)}</h4>
+      <p>${prettyDate(mock.date)} • ${esc(mock.exam)} • ${esc(mock.type)} • ${esc(mock.subject)}</p>
+      <p>Attempted ${mock.attempted || 0} • Correct ${mock.correct || 0} • Wrong ${mock.wrong || 0} • Skipped ${mock.skipped || 0}${mock.timeMinutes ? ` • ${mock.timeMinutes} mins` : ''}</p>
+      ${mock.weakTopics ? `<p>Weak: ${esc(mock.weakTopics)}</p>` : ''}
+      ${mock.notes ? `<p>${esc(mock.notes)}</p>` : ''}
+    </div>
+    <div class="item-actions">
+      <span class="pill ${scorePct >= 70 ? 'good' : scorePct < 45 ? 'bad' : ''}">${mock.score}/${mock.totalMarks} • ${scorePct}%</span>
+      <span class="pill">Accuracy ${accuracy}%</span>
+      <button class="icon-btn" data-delete-mock="${mock.id}" type="button">Delete</button>
+    </div>
+  </div>`;
+}
+
+function renderStudy() {
+  const date = $('recordDate').value || selectedDate;
+  $('recordDate').value = date;
+  const sessions = sessionsOn(date).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const total = minutesOn(date);
+  const questions = sessions.reduce((s, x) => s + (Number(x.questions) || 0), 0);
+  const correct = sessions.reduce((s, x) => s + (Number(x.correct) || 0), 0);
+  $('daySummary').innerHTML = `
+    <span class="pill">${prettyDate(date)}</span>
+    <span class="pill">Total ${fmtMins(total)}</span>
+    <span class="pill">${sessions.length} sessions</span>
+    <span class="pill">${questions} questions</span>
+    <span class="pill">Accuracy ${pct(correct, questions)}%</span>`;
+  $('studyList').innerHTML = sessions.length ? sessions.map((s) => `
+    <div class="item">
+      <div>
+        <h4><span class="dot" style="background:${SUBJECT_COLORS[s.subject]}"></span>${esc(s.topic)}</h4>
+        <p>${esc(s.subject)} • ${fmtMins(s.minutes)}${s.questions ? ` • ${s.correct}/${s.questions} correct (${pct(s.correct, s.questions)}%)` : ''}</p>
+        ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
+      </div>
+      <div class="item-actions"><button class="icon-btn" data-delete-study="${s.id}" type="button">Delete</button></div>
+    </div>`).join('')
+    : '<div class="empty">Indha date-la study record illa.</div>';
+
+  const byDay = {};
+  state.studySessions.forEach((s) => { byDay[s.date] = (byDay[s.date] || 0) + (Number(s.minutes) || 0); });
+  const recent = Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10);
+  $('recentDays').innerHTML = recent.length ? recent.map(([day, mins]) => `
+    <button class="item" data-open-day="${day}" type="button" style="width:100%;text-align:left;color:inherit;cursor:pointer">
+      <span><h4>${prettyDate(day)}</h4><p>${sessionsOn(day).length} sessions</p></span>
+      <span class="pill">${fmtMins(mins)}</span>
+    </button>`).join('')
+    : '<div class="empty">Recent records illa.</div>';
+}
+
+function renderRevisions() {
+  const sorted = [...state.revisions].sort((a, b) => {
+    if (a.status === 'completed' && b.status !== 'completed') return 1;
+    if (b.status === 'completed' && a.status !== 'completed') return -1;
+    return (revisionDueDate(a) || '9999').localeCompare(revisionDueDate(b) || '9999');
+  });
+  const due = dueRevisions().length;
+  const completed = state.revisions.filter((r) => r.status === 'completed').length;
+  $('revisionSummary').textContent = `${due} due • ${completed} completed`;
+  $('revisionList').innerHTML = sorted.length ? sorted.map(revisionItem).join('')
+    : '<div class="empty">Topic add panna, Day 1-4-7 revision plan automatic-a varum.</div>';
+}
+
+function renderMocks() {
+  const mocks = [...state.mocks].sort((a, b) => b.date.localeCompare(a.date));
+  const avg = mocks.length
+    ? Math.round(mocks.reduce((s, m) => s + pct(Number(m.score), Number(m.totalMarks)), 0) / mocks.length)
+    : 0;
+  $('mockSummary').textContent = mocks.length ? `${mocks.length} mocks • Avg ${avg}%` : 'No mocks yet';
+  $('mockList').innerHTML = mocks.length ? mocks.map(mockItem).join('')
+    : '<div class="empty">First mock score add pannunga.</div>';
+}
+
+function subjectAccuracy(subject) {
+  let correct = 0;
+  let total = 0;
+  state.studySessions.filter((s) => s.subject === subject).forEach((s) => {
+    correct += Number(s.correct) || 0;
+    total += Number(s.questions) || 0;
+  });
+  state.mocks.filter((m) => m.subject === subject).forEach((m) => {
+    correct += Number(m.correct) || 0;
+    total += (Number(m.correct) || 0) + (Number(m.wrong) || 0);
+  });
+  return { correct, total, percent: pct(correct, total) };
+}
+
+function renderAnalytics() {
+  const today = localISO();
+  const last7 = minutesBetween(addDays(today, -6), today);
+  const last30 = minutesBetween(addDays(today, -29), today);
+  const totalMocks = state.mocks.length;
+  const avgMock = totalMocks
+    ? Math.round(state.mocks.reduce((s, m) => s + pct(Number(m.score), Number(m.totalMarks)), 0) / totalMocks)
+    : 0;
+  const bestMock = totalMocks
+    ? Math.max(...state.mocks.map((m) => pct(Number(m.score), Number(m.totalMarks))))
+    : 0;
+
+  let streak = 0;
+  let cursor = minutesOn(today) >= 60 ? today : addDays(today, -1);
+  while (minutesOn(cursor) >= 60) {
+    streak += 1;
+    cursor = addDays(cursor, -1);
+  }
+  const targetMins = Number(state.settings.mode) === 10 ? 600 : 720;
+  let strongDays = 0;
+  for (let i = 0; i < 30; i += 1) {
+    if (minutesOn(addDays(today, -i)) >= targetMins * 0.8) strongDays += 1;
+  }
+
+  $('analyticsCards').innerHTML = [
+    ['Last 7 days', fmtMins(last7), `${fmtMins(last7 / 7)} / day average`],
+    ['Last 30 days', fmtMins(last30), `${strongDays} strong days (80%+ target)`],
+    ['Study streak', `${streak} days`, 'Minimum 1 hour study days'],
+    ['Mock average', totalMocks ? `${avgMock}%` : '—', totalMocks ? `${totalMocks} mocks • Best ${bestMock}%` : 'Mock add pannunga']
+  ].map(([name, value, note]) => `<article class="card stat-card">
+    <div class="name">${name}</div><div class="value">${value}</div><div class="muted small">${note}</div>
+  </article>`).join('');
+
+  const from30 = addDays(today, -29);
+  const subjectMins = SUBJECTS.map((subject) => [subject, minutesBetween(from30, today, subject)]);
+  const maxSubject = Math.max(1, ...subjectMins.map(([, mins]) => mins));
+  $('subjectBars').innerHTML = subjectMins.map(([subject, mins]) => `
+    <div class="bar-row"><span><span class="dot" style="background:${SUBJECT_COLORS[subject]}"></span>${subject}</span>
+      <span class="bar-track"><span class="bar-fill" style="display:block;width:${pct(mins, maxSubject)}%;background:${SUBJECT_COLORS[subject]}"></span></span>
+      <strong>${fmtMins(mins)}</strong></div>`).join('');
+
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+  const maxDay = Math.max(60, ...days.map((day) => minutesOn(day)));
+  $('dailyChart').innerHTML = days.map((day) => {
+    const mins = minutesOn(day);
+    const label = parseISO(day).toLocaleDateString('en-IN', { weekday: 'narrow' });
+    return `<div class="day-col" title="${prettyDate(day)}: ${fmtMins(mins)}">
+      <div class="day-bar-wrap"><div class="day-bar" style="height:${Math.max(2, pct(mins, maxDay))}%"></div></div>
+      <span>${label}<br>${Math.round(mins / 60 * 10) / 10}h</span></div>`;
+  }).join('');
+
+  $('accuracyBars').innerHTML = ['Maths', 'English', 'GK', 'Reasoning'].map((subject) => {
+    const acc = subjectAccuracy(subject);
+    return `<div class="bar-row"><span><span class="dot" style="background:${SUBJECT_COLORS[subject]}"></span>${subject}</span>
+      <span class="bar-track"><span class="bar-fill" style="display:block;width:${acc.percent}%;background:${SUBJECT_COLORS[subject]}"></span></span>
+      <strong>${acc.total ? `${acc.percent}%` : 'No data'}</strong></div>
+      <p class="muted small" style="margin:-7px 0 8px 103px">${acc.correct}/${acc.total} correct</p>`;
+  }).join('');
+
+  const trend = [...state.mocks].sort((a, b) => a.date.localeCompare(b.date)).slice(-12);
+  if (trend.length < 2) {
+    $('mockTrend').innerHTML = '<div class="empty">Trend paaka minimum 2 mocks add pannunga.</div>';
+  } else {
+    const points = trend.map((m, i) => {
+      const x = 20 + (i * 560) / (trend.length - 1);
+      const y = 130 - pct(Number(m.score), Number(m.totalMarks)) * 1.1;
+      return `${x},${y}`;
+    }).join(' ');
+    $('mockTrend').innerHTML = `<svg class="spark" viewBox="0 0 600 150" role="img" aria-label="Mock score trend">
+      <line x1="20" y1="130" x2="580" y2="130" stroke="rgba(255,255,255,.2)"/>
+      <polyline points="${points}" fill="none" stroke="#f5c542" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      ${trend.map((m, i) => {
+        const x = 20 + (i * 560) / (trend.length - 1);
+        const y = 130 - pct(Number(m.score), Number(m.totalMarks)) * 1.1;
+        return `<circle cx="${x}" cy="${y}" r="5" fill="#ffdf7e"><title>${esc(m.name)}: ${pct(Number(m.score), Number(m.totalMarks))}%</title></circle>`;
+      }).join('')}
+    </svg><p class="muted small">Latest ${trend.length} mocks • Last score ${pct(Number(trend.at(-1).score), Number(trend.at(-1).totalMarks))}%</p>`;
+  }
+
+  const weakCounts = {};
+  (state.mistakes || []).forEach((m) => {
+    if (m.topic) weakCounts[m.topic] = (weakCounts[m.topic] || 0) + 1;
+  });
+  state.mocks.forEach((m) => String(m.weakTopics || '').split(',').map((x) => x.trim()).filter(Boolean)
+    .forEach((topic) => { weakCounts[topic] = (weakCounts[topic] || 0) + 1; }));
+  const weak = Object.entries(weakCounts).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  $('weakTopics').innerHTML = weak.length
+    ? weak.map(([topic, count]) => `<span class="chip">${esc(topic)} × ${count}</span>`).join('')
+    : '<span class="muted">Weak topics innum record pannala.</span>';
+}
+
+function renderSunday() {
+  const plans = [...state.sundayPlans].sort((a, b) => a.date.localeCompare(b.date));
+  $('sundayList').innerHTML = plans.length ? plans.map((p) => `
+    <div class="item ${p.done ? 'done' : ''}">
+      <div>
+        <h4>${prettyDate(p.date)}</h4>
+        <p><strong>Full mock:</strong> ${esc(p.fullMock || '—')}</p>
+        <p><strong>Sectionals:</strong> ${esc(p.sectionals || '—')}</p>
+        <p><strong>Revision:</strong> ${esc(p.revisionTopics || '—')}</p>
+        ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
+      </div>
+      <div class="item-actions">
+        <span class="pill">Target ${esc(p.targetScore || '—')}/${esc(p.totalMarks || '—')}</span>
+        <button class="icon-btn" data-sunday-done="${p.id}" type="button">${p.done ? 'Undo' : 'Done ✓'}</button>
+        <button class="icon-btn" data-delete-sunday="${p.id}" type="button">Delete</button>
+      </div>
+    </div>`).join('')
+    : '<div class="empty">Sunday plan create pannunga.</div>';
+}
+
+function renderAll() {
+  renderDashboard();
+  renderStudy();
+  renderRevisions();
+  renderMocks();
+  renderAnalytics();
+  renderSunday();
+}
+
+function addRevision(subject, topic, learnedDate, notes = '') {
+  const exists = state.revisions.some((r) => r.subject === subject
+    && r.topic.toLowerCase() === topic.toLowerCase()
+    && r.learnedDate === learnedDate && r.status !== 'completed');
+  if (exists) return false;
+  state.revisions.push({
+    id: uid(), subject, topic, learnedDate, notes,
+    stage: 0, status: 'active', completedDates: [], createdAt: new Date().toISOString()
+  });
+  return true;
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === `tab-${name}`));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function bindEvents() {
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  });
+  document.addEventListener('click', (event) => {
+    const goto = event.target.closest('[data-goto]');
+    if (goto) switchTab(goto.dataset.goto);
+
+    const openDay = event.target.closest('[data-open-day]');
+    if (openDay) {
+      selectedDate = openDay.dataset.openDay;
+      $('recordDate').value = selectedDate;
+      renderAll();
+    }
+
+    const delStudy = event.target.closest('[data-delete-study]');
+    if (delStudy && confirm('Indha study session delete pannalama?')) {
+      const session = state.studySessions.find((s) => s.id === delStudy.dataset.deleteStudy);
+      state.studySessions = state.studySessions.filter((s) => s.id !== delStudy.dataset.deleteStudy);
+      if (session?.checkId && state.checks[session.date]) {
+        state.checks[session.date] = state.checks[session.date].filter((id) => id !== session.checkId);
+      }
+      saveState('Study session deleted');
+    }
+
+    const revDone = event.target.closest('[data-revision-done]');
+    if (revDone) {
+      const rev = state.revisions.find((r) => r.id === revDone.dataset.revisionDone);
+      if (rev) {
+        rev.completedDates = [...(rev.completedDates || []), localISO()];
+        rev.stage = (rev.stage || 0) + 1;
+        if (rev.stage > 2) rev.status = 'completed';
+        saveState(rev.status === 'completed' ? '1-4-7 revision completed ✓' : `Next revision: ${prettyDate(revisionDueDate(rev))}`);
+      }
+    }
+    const delRev = event.target.closest('[data-delete-revision]');
+    if (delRev && confirm('Indha revision plan delete pannalama?')) {
+      state.revisions = state.revisions.filter((r) => r.id !== delRev.dataset.deleteRevision);
+      saveState('Revision deleted');
+    }
+
+    const delMock = event.target.closest('[data-delete-mock]');
+    if (delMock && confirm('Indha mock record delete pannalama?')) {
+      state.mocks = state.mocks.filter((m) => m.id !== delMock.dataset.deleteMock);
+      saveState('Mock deleted');
+    }
+
+    const sundayDone = event.target.closest('[data-sunday-done]');
+    if (sundayDone) {
+      const plan = state.sundayPlans.find((p) => p.id === sundayDone.dataset.sundayDone);
+      if (plan) { plan.done = !plan.done; saveState(plan.done ? 'Sunday test completed ✓' : 'Sunday plan reopened'); }
+    }
+    const delSunday = event.target.closest('[data-delete-sunday]');
+    if (delSunday && confirm('Indha Sunday plan delete pannalama?')) {
+      state.sundayPlans = state.sundayPlans.filter((p) => p.id !== delSunday.dataset.deleteSunday);
+      saveState('Sunday plan deleted');
+    }
+  });
+
+  document.addEventListener('change', (event) => {
+    const checkbox = event.target.closest('[data-check-block]');
+    if (!checkbox) return;
+    const mode = Number(state.settings.mode) === 10 ? 10 : 12;
+    const block = PLANS[mode].blocks.find(([id]) => id === checkbox.dataset.checkBlock);
+    if (!block) return;
+    const [id, , subject, label, mins] = block;
+    const checked = new Set(state.checks[selectedDate] || []);
+    if (checkbox.checked) {
+      checked.add(id);
+      if (!state.studySessions.some((s) => s.date === selectedDate && s.checkId === id)) {
+        state.studySessions.push({
+          id: uid(), date: selectedDate, subject, topic: label, minutes: mins,
+          questions: 0, correct: 0, notes: 'Timetable checklist', checkId: id,
+          createdAt: new Date().toISOString()
+        });
+      }
+    } else {
+      checked.delete(id);
+      state.studySessions = state.studySessions.filter((s) => !(s.date === selectedDate && s.checkId === id));
+    }
+    state.checks[selectedDate] = [...checked];
+    saveState(checkbox.checked ? `${label} completed ✓` : `${label} unchecked`);
+  });
+
+  $('dashDate').addEventListener('change', (e) => { selectedDate = e.target.value || localISO(); renderAll(); });
+  $('recordDate').addEventListener('change', renderStudy);
+  $('mode10').addEventListener('click', () => { state.settings.mode = 10; saveState('10-hour mode selected'); });
+  $('mode12').addEventListener('click', () => { state.settings.mode = 12; saveState('12-hour mode selected'); });
+
+  $('studyForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    const questions = Number(data.questions) || 0;
+    const correct = Number(data.correct) || 0;
+    if (correct > questions) { toast('Correct questions, total questions vida adhigama iruka mudiyadhu'); return; }
+    state.studySessions.push({
+      id: uid(), date: data.date, subject: data.subject, topic: data.topic.trim(),
+      minutes: Number(data.minutes), questions, correct, notes: data.notes.trim(),
+      createdAt: new Date().toISOString()
+    });
+    let revisionMsg = '';
+    if (data.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(data.subject)) {
+      revisionMsg = addRevision(data.subject, data.topic.trim(), data.date, data.notes.trim())
+        ? ' • 1-4-7 revision created' : '';
+    }
+    selectedDate = data.date;
+    $('recordDate').value = data.date;
+    event.target.reset();
+    event.target.date.value = localISO();
+    event.target.createRevision.checked = true;
+    saveState(`Study session saved ✓${revisionMsg}`);
+  });
+
+  $('revisionForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    const created = addRevision(data.subject, data.topic.trim(), data.learnedDate, data.notes.trim());
+    event.target.reset();
+    event.target.learnedDate.value = localISO();
+    saveState(created ? '1-4-7 revision plan created ✓' : 'Indha revision already iruku');
+  });
+
+  $('mockForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    state.mocks.push({
+      id: uid(), date: data.date, exam: data.exam, type: data.type, subject: data.subject,
+      name: data.name.trim(), score: Number(data.score), totalMarks: Number(data.totalMarks),
+      timeMinutes: Number(data.timeMinutes) || '', attempted: Number(data.attempted) || 0,
+      correct: Number(data.correct) || 0, wrong: Number(data.wrong) || 0,
+      skipped: Number(data.skipped) || 0, weakTopics: data.weakTopics.trim(),
+      notes: data.notes.trim(), createdAt: new Date().toISOString()
+    });
+    event.target.reset();
+    event.target.date.value = localISO();
+    event.target.totalMarks.value = 200;
+    saveState('Mock score saved ✓');
+  });
+
+  $('sundayForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    const existing = state.sundayPlans.find((p) => p.date === data.date);
+    const plan = {
+      id: existing?.id || uid(), date: data.date, fullMock: data.fullMock.trim(),
+      sectionals: data.sectionals.trim(), revisionTopics: data.revisionTopics.trim(),
+      targetScore: data.targetScore, totalMarks: data.totalMarks, notes: data.notes.trim(),
+      done: existing?.done || false
+    };
+    state.sundayPlans = existing
+      ? state.sundayPlans.map((p) => (p.id === existing.id ? plan : p))
+      : [...state.sundayPlans, plan];
+    saveState(existing ? 'Sunday plan updated ✓' : 'Sunday plan saved ✓');
+  });
+
+  $('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ssc-daily-track-backup-${localISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('JSON backup downloaded ✓');
+  });
+
+  $('importFile').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      const imported = normalizeState(JSON.parse(await file.text()));
+      if (!confirm('Restore panna current data replace aagum. Continue pannalama?')) return;
+      state = imported;
+      saveState('Backup restored ✓');
+    } catch {
+      toast('Valid JSON backup file illa');
+    } finally {
+      event.target.value = '';
+    }
+  });
+
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('Ella data-vum delete aagum. Confirm pannunga.')) return;
+    state = defaultState();
+    saveState('All data reset');
+  });
+
+  $('saveFirebaseBtn').addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse($('firebaseConfigText').value);
+      if (!parsed.apiKey || !parsed.projectId || !parsed.authDomain) throw new Error('Missing fields');
+      localStorage.setItem(FIREBASE_OVERRIDE_KEY, JSON.stringify(parsed));
+      localStorage.setItem(EXISTING_FIREBASE_KEY, JSON.stringify(parsed));
+      location.reload();
+    } catch {
+      toast('Firebase config JSON correct-a paste pannunga');
+    }
+  });
+  $('clearFirebaseBtn').addEventListener('click', () => {
+    localStorage.removeItem(FIREBASE_OVERRIDE_KEY);
+    localStorage.removeItem(EXISTING_FIREBASE_KEY);
+    location.reload();
+  });
+}
+
+function getFirebaseConfig() {
+  for (const key of [EXISTING_FIREBASE_KEY, FIREBASE_OVERRIDE_KEY]) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (saved?.apiKey) return saved;
+    } catch { /* try next source */ }
+  }
+  return fileFirebaseConfig;
+}
+function firebaseConfigured(config) {
+  return Boolean(config?.apiKey && !String(config.apiKey).includes('YOUR_')
+    && config?.projectId && !String(config.projectId).includes('YOUR_'));
+}
+
+async function initFirebase() {
+  const config = getFirebaseConfig();
+  const loginBtn = $('loginBtn');
+  const logoutBtn = $('logoutBtn');
+  if (!firebaseConfigured(config)) {
+    $('firebaseStatus').textContent = 'Firebase config innum add pannala. Ippo data indha browser-la local-a save aagum.';
+    setSync('Local saving');
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Firebase setup needed';
+    loginBtn.title = 'Settings-la Firebase config add pannunga';
+    return;
+  }
+
+  $('firebaseStatus').textContent = 'Firebase config ready. Google login panna cloud sync start aagum.';
+  try {
+    const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+    ]);
+    const app = initializeApp(config);
+    const auth = authMod.getAuth(app);
+    const db = fsMod.getFirestore(app);
+    cloud.ready = true;
+
+    loginBtn.addEventListener('click', async () => {
+      try {
+        setSync('Opening Google login…');
+        await authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
+      } catch (error) {
+        console.error(error);
+        setSync('Login failed', 'bad');
+        toast('Google login mudiyala. Firebase authorized domain check pannunga.');
+      }
+    });
+    logoutBtn.addEventListener('click', () => authMod.signOut(auth));
+
+    authMod.onAuthStateChanged(auth, async (user) => {
+      cloud.user = user;
+      loginBtn.classList.toggle('hidden', Boolean(user));
+      logoutBtn.classList.toggle('hidden', !user);
+      $('userLabel').textContent = user ? (user.displayName || user.email || '') : '';
+      if (!user) {
+        cloud.saveDoc = null;
+        setSync('Local saving');
+        return;
+      }
+      const ref = fsMod.doc(db, 'users', user.uid, 'app', 'dailyTrackV3');
+      cloud.saveDoc = (data) => fsMod.setDoc(ref, { data, updatedAt: data.updatedAt }, { merge: true });
+      try {
+        setSync('Checking cloud data…');
+        const snap = await fsMod.getDoc(ref);
+        if (snap.exists()) {
+          const cloudState = normalizeState(snap.data().data);
+          if ((cloudState.updatedAt || '') > (state.updatedAt || '')) {
+            state = cloudState;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderAll();
+            toast('Cloud data loaded ✓');
+          } else {
+            await cloud.saveDoc(state);
+          }
+        } else {
+          const legacyRef = fsMod.doc(db, 'users', user.uid, 'app', 'main');
+          const legacySnap = await fsMod.getDoc(legacyRef);
+          if (legacySnap.exists()) {
+            const imported = migrateLegacyData(legacySnap.data());
+            if (imported) toast(`Cloud-la irundhu ${imported} pazhaya records import panniten ✓`);
+          }
+          state.legacyImportedAt = state.legacyImportedAt || new Date().toISOString();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          await cloud.saveDoc(state);
+        }
+        setSync('Cloud saved ✓', 'good');
+      } catch (error) {
+        console.error(error);
+        setSync('Cloud access failed — local saved', 'bad');
+        toast('Firestore rules / permission check pannunga');
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    $('firebaseStatus').textContent = 'Firebase load aagala. Internet / config check pannunga. Local saving work aagum.';
+    setSync('Local saving');
+  }
+}
+
+function init() {
+  const today = localISO();
+  $('dashDate').value = today;
+  $('recordDate').value = today;
+  document.querySelector('#studyForm [name="date"]').value = today;
+  document.querySelector('#revisionForm [name="learnedDate"]').value = today;
+  document.querySelector('#mockForm [name="date"]').value = today;
+  document.querySelector('#sundayForm [name="date"]').value = nextSundayISO();
+  migrateLegacyLocal();
+  const savedConfig = localStorage.getItem(EXISTING_FIREBASE_KEY) || localStorage.getItem(FIREBASE_OVERRIDE_KEY);
+  if (savedConfig) $('firebaseConfigText').value = savedConfig;
+  bindEvents();
+  renderAll();
+  initFirebase();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+init();
