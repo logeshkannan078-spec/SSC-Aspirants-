@@ -690,23 +690,17 @@ function applyTheme() {
     btn.classList.toggle('active', btn.dataset.themeChoice === theme);
   });
   const examForm = $('examForm');
-  if (examForm) {
+  if (examForm && !examForm.contains(document.activeElement)) {
     examForm.examName.value = state.settings.examName || '';
     examForm.examDate.value = state.settings.examDate || '';
   }
 }
 
 function renderAll() {
-  renderDashboard();
-  renderStudy();
-  renderRevisions();
-  renderMocks();
-  renderAnalytics();
-  renderSunday();
-  renderTimers();
-  renderMistakes();
-  renderHistory();
-  applyTheme();
+  // One broken section must never break navigation or the whole app.
+  [renderDashboard, renderStudy, renderRevisions, renderMocks, renderAnalytics,
+    renderSunday, renderTimers, renderMistakes, renderHistory, applyTheme]
+    .forEach((render) => { try { render(); } catch (error) { console.error(error); } });
 }
 
 function addRevision(subject, topic, learnedDate, notes = '') {
@@ -721,10 +715,25 @@ function addRevision(subject, topic, learnedDate, notes = '') {
   return true;
 }
 
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.tab === name));
+const TAB_NAMES = ['dashboard', 'study', 'timer', 'revision', 'mocks', 'mistakes', 'analytics', 'sunday', 'history', 'settings'];
+function switchTab(name, updateHash = true) {
+  if (!TAB_NAMES.includes(name)) name = 'dashboard';
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const active = tab.dataset.tab === name;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    if (active) tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
   document.querySelectorAll('.panel').forEach((panel) => panel.classList.toggle('active', panel.id === `tab-${name}`));
+  try { localStorage.setItem('sscDailyTrack.activeTab', name); } catch {}
+  if (updateHash && location.hash !== `#${name}`) history.replaceState(null, '', `#${name}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function restoreTab() {
+  const fromHash = location.hash.replace('#', '');
+  let saved = '';
+  try { saved = localStorage.getItem('sscDailyTrack.activeTab') || ''; } catch {}
+  switchTab(TAB_NAMES.includes(fromHash) ? fromHash : (TAB_NAMES.includes(saved) ? saved : 'dashboard'), false);
 }
 
 function bindEvents() {
@@ -1193,7 +1202,9 @@ function init() {
   const savedConfig = localStorage.getItem(EXISTING_FIREBASE_KEY) || localStorage.getItem(FIREBASE_OVERRIDE_KEY);
   if (savedConfig) $('firebaseConfigText').value = savedConfig;
   bindEvents();
+  restoreTab();
   renderAll();
+  window.addEventListener('hashchange', restoreTab);
   setInterval(() => {
     document.querySelectorAll('[data-timer-clock]').forEach((el) => {
       const timer = state.timers.find((t) => t.id === el.dataset.timerClock);
@@ -1205,7 +1216,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=6').catch(() => {});
   }
 }
 

@@ -1,5 +1,5 @@
-const CACHE = 'ssc-daily-track-v5';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './timer.html', './firebase-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png'];
+const CACHE = 'ssc-daily-track-v6';
+const ASSETS = ['./', './index.html', './styles.css?v=6', './app.js?v=6', './timer.html', './firebase-config.js', './manifest.webmanifest?v=6', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
@@ -22,6 +22,6 @@ self.addEventListener('fetch', (event) => {
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => (await caches.match(event.request, { ignoreSearch: true })) || (event.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
   );
 });
