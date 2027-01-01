@@ -98,7 +98,7 @@ function normalizeState(raw) {
     ...raw,
     settings: { ...base.settings, ...(raw.settings || {}) },
     checks: raw.checks && typeof raw.checks === 'object' ? raw.checks : {},
-    studySessions: Array.isArray(raw.studySessions) ? raw.studySessions : [],
+    studySessions: Array.isArray(raw.studySessions) ? raw.studySessions.map((session) => session && session.checkId ? { ...session, topic: '', notes: session.notes === 'Timetable checklist' ? '' : (session.notes || '') } : session) : [],
     revisions: Array.isArray(raw.revisions) ? raw.revisions : [],
     mocks: Array.isArray(raw.mocks) ? raw.mocks : [],
     sundayPlans: Array.isArray(raw.sundayPlans) ? raw.sundayPlans : [],
@@ -415,7 +415,7 @@ function renderStudy() {
   $('studyList').innerHTML = sessions.length ? sessions.map((s) => `
     <div class="item">
       <div>
-        <h4><span class="dot" style="background:${SUBJECT_COLORS[s.subject]}"></span>${esc(s.topic)}</h4>
+        <h4><span class="dot" style="background:${SUBJECT_COLORS[s.subject]}"></span>${esc(s.topic || s.subject)}</h4>
         <p>${esc(s.subject)} • ${fmtMins(s.minutes)}${s.questions ? ` • ${s.correct}/${s.questions} correct (${pct(s.correct, s.questions)}%)` : ''}</p>
         ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
       </div>
@@ -676,7 +676,7 @@ function renderHistory() {
   $('historyTitle').textContent = prettyDate(historyDate);
   $('historySummary').textContent = `${fmtMins(minutesOn(historyDate))} • ${sessions.length} sessions • ${mocks.length} mocks`;
   const rows = [
-    ...sessions.map((x) => `<div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[x.subject]}"></span>${esc(x.topic)}</h4><p>${esc(x.subject)} • ${fmtMins(x.minutes)}${x.questions ? ` • ${x.correct}/${x.questions} correct` : ''}</p>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div></div>`),
+    ...sessions.map((x) => `<div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[x.subject]}"></span>${esc(x.topic || x.subject)}</h4><p>${esc(x.subject)} • ${fmtMins(x.minutes)}${x.questions ? ` • ${x.correct}/${x.questions} correct` : ''}</p>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div></div>`),
     ...mocks.map((m) => mockItem(m)),
     ...mistakes.map((m) => `<div class="item"><div><h4>Mistake: ${esc(m.topic)}</h4><p>${esc(m.subject)} • ${esc(m.text || '')}</p></div></div>`)
   ];
@@ -884,8 +884,8 @@ function bindEvents() {
       checked.add(id);
       if (!state.studySessions.some((s) => s.date === selectedDate && s.checkId === id)) {
         state.studySessions.push({
-          id: uid(), date: selectedDate, subject, topic: label, minutes: mins,
-          questions: 0, correct: 0, notes: 'Timetable checklist', checkId: id,
+          id: uid(), date: selectedDate, subject, topic: '', minutes: mins,
+          questions: 0, correct: 0, notes: '', checkId: id,
           createdAt: new Date().toISOString()
         });
       }
@@ -1216,7 +1216,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=6').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=7').catch(() => {});
   }
 }
 
