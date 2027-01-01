@@ -766,12 +766,18 @@ function bindEvents() {
     const timerStart = event.target.closest('[data-timer-start]');
     if (timerStart) {
       const timer = state.timers.find((t) => t.id === timerStart.dataset.timerStart);
-      if (timer) { timer.running = true; timer.startedAt = Date.now(); saveState('Timer started ✓'); }
+      if (timer) {
+        const topicInput = document.querySelector(`[data-timer-topic="${timer.id}"]`);
+        if (topicInput) timer.topic = topicInput.value.trim();
+        timer.running = true; timer.startedAt = Date.now(); saveState('Timer started ✓');
+      }
     }
     const timerPause = event.target.closest('[data-timer-pause]');
     if (timerPause) {
       const timer = state.timers.find((t) => t.id === timerPause.dataset.timerPause);
       if (timer) {
+        const topicInput = document.querySelector(`[data-timer-topic="${timer.id}"]`);
+        if (topicInput) timer.topic = topicInput.value.trim();
         timer.accumulatedMs = timerElapsedMs(timer);
         timer.running = false; timer.startedAt = null;
         saveState('Timer paused');
@@ -1226,7 +1232,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=9').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=10').catch(() => {});
   }
 }
 

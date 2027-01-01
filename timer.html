@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1530">
 <title>SSC Standalone Study Timer</title>
-<link rel="manifest" href="manifest.webmanifest?v=9">
+<link rel="manifest" href="manifest.webmanifest?v=10">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -144,9 +144,9 @@ document.addEventListener('click',e=>{
   const quick=e.target.closest('[data-quick]');
   if(quick){ensurePresets();const t=timers.find(x=>x.preset&&x.subject===quick.dataset.quick);if(t&&!t.running){t.running=true;t.startedAt=Date.now();save();toast(quick.dataset.quick+' stopwatch started ✓')}else toast(quick.dataset.quick+' stopwatch already running');document.getElementById('subjectStopwatches').scrollIntoView({behavior:'smooth'});return}
   const start=e.target.closest('[data-start]');
-  if(start){const t=timers.find(x=>x.id===start.dataset.start);if(t){t.running=true;t.startedAt=Date.now();save();toast('Timer started ✓')}return}
+  if(start){const t=timers.find(x=>x.id===start.dataset.start);if(t){const ti=document.querySelector(`[data-topic-name="${t.id}"]`);if(ti)t.topic=ti.value.trim();t.running=true;t.startedAt=Date.now();save();toast('Timer started ✓')}return}
   const pause=e.target.closest('[data-pause]');
-  if(pause){const t=timers.find(x=>x.id===pause.dataset.pause);if(t){t.accumulatedMs=elapsed(t);t.running=false;t.startedAt=null;save();toast('Timer paused')}return}
+  if(pause){const t=timers.find(x=>x.id===pause.dataset.pause);if(t){const ti=document.querySelector(`[data-topic-name="${t.id}"]`);if(ti)t.topic=ti.value.trim();t.accumulatedMs=elapsed(t);t.running=false;t.startedAt=null;save();toast('Timer paused')}return}
   const lap=e.target.closest('[data-lap]');
   if(lap){const t=timers.find(x=>x.id===lap.dataset.lap);if(t){t.laps=Array.isArray(t.laps)?t.laps:[];t.laps.push(elapsed(t));save();toast('Lap '+t.laps.length+': '+clock(elapsed(t)))}return}
   const reset=e.target.closest('[data-reset]');
