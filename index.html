@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#0b1530">
   <title>SSC Daily Track</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="logo">S</div>
+      <img class="logo logo-img" src="icon-192.png" alt="SSC Daily Track icon">
       <div>
         <h1>SSC Daily Track</h1>
         <p>SSC + RRB study, revision &amp; mock tracker</p>
@@ -146,6 +147,7 @@
           <h3>Topic-wise study timer</h3>
           <p class="muted">Ovvoru topic-kum separate timer. Start pannitu app close pannalum, phone background-la irundhalum, offline-la irundhalum time continue aagum. Marupadiyum open panna correct elapsed time kaatum.</p>
           <p id="timerNetStatus" class="pill good">Offline-ready</p>
+          <p><a class="btn gold" href="timer.html">Open standalone timer</a></p>
         </div>
         <div class="quick-timers">
           <button class="btn ghost" data-quick-timer="Maths" type="button">+ Maths timer</button>

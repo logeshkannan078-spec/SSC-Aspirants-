@@ -1,1 +1,43 @@
-{"background_color":"#0b1530","description":"SSC and RRB study, revision and mock tracker","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"name":"SSC Daily Track","short_name":"SSC Track","start_url":"./index.html","theme_color":"#0b1530"}
+{
+  "name": "SSC Daily Track",
+  "short_name": "SSC Track",
+  "description": "SSC and RRB study, revision and mock tracker",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1530",
+  "theme_color": "#0b1530",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Standalone Study Timer",
+      "short_name": "Timer",
+      "url": "./timer.html",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

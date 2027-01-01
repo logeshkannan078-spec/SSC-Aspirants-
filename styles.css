@@ -176,3 +176,5 @@ html[data-theme="light"] .item,html[data-theme="light"] .tab,html[data-theme="li
 .subject-score{margin:9px 0}.subject-score-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
 .countdown-value{font-size:44px;font-weight:950;color:var(--gold2);line-height:1}
 @media(max-width:760px){.timer-hero{flex-direction:column;align-items:flex-start}.quick-timers{justify-content:flex-start}.calendar-day{min-height:58px;padding:6px}.timer-clock{font-size:32px}}
+
+.logo-img{object-fit:cover;padding:0;background:#0b1530}

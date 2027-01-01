@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1530">
+<title>SSC Standalone Study Timer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#070d24;--card:#111d42;--text:#f5f7ff;--muted:#a9b4d6;--gold:#ffc94d;--gold2:#ffe29a;--line:rgba(255,255,255,.13);--green:#35d99a;--red:#ff6b7a}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);min-height:100vh;background:radial-gradient(900px 520px at 88% -8%,rgba(255,201,77,.22),transparent 60%),radial-gradient(800px 520px at -12% 20%,rgba(45,212,191,.18),transparent 60%),linear-gradient(180deg,#0a1230,var(--bg))}
+header{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px clamp(14px,4vw,38px);background:rgba(7,13,36,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:52px;height:52px;border-radius:14px;object-fit:cover}
+h1{margin:0;font-size:clamp(20px,3vw,30px)}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+main{max-width:1120px;margin:auto;padding:18px clamp(14px,4vw,38px) 36px}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025)),var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 18px 45px rgba(0,0,0,.35)}
+.hero{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.list{display:grid;gap:11px}
+.btn{border:1px solid transparent;border-radius:12px;padding:10px 15px;cursor:pointer;font-weight:850;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.gold{background:linear-gradient(135deg,var(--gold),#ff9d5c);color:#241600}.ghost{background:rgba(255,255,255,.06);color:var(--text);border-color:var(--line)}
+.quick{display:flex;gap:9px;flex-wrap:wrap;justify-content:flex-end}.muted{color:var(--muted)}.small{font-size:13px}
+.pill{display:inline-block;border:1px solid rgba(53,217,154,.45);color:#9ff5cf;background:rgba(53,217,154,.1);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:750}
+.form{display:grid;gap:13px}.form label{display:grid;gap:6px;color:var(--muted);font-size:13px;font-weight:700}
+input,select{width:100%;border:1px solid var(--line);background:rgba(3,8,25,.55);color:var(--text);border-radius:11px;padding:10px 11px;color-scheme:dark}
+.checkline{display:flex!important;align-items:center;gap:9px}.checkline input{width:19px;height:19px;accent-color:var(--gold)}
+.item{display:flex;justify-content:space-between;gap:14px;align-items:center;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:16px;padding:15px}
+.item.running{border-color:rgba(53,217,154,.65);box-shadow:0 0 0 3px rgba(53,217,154,.1)}
+.item h3{margin:0 0 4px}.item p{margin:2px 0;color:var(--muted);font-size:13px}
+.clock{font-size:42px;font-weight:950;color:var(--gold2);font-variant-numeric:tabular-nums;line-height:1.08}
+.actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}.icon-btn{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--text);border-radius:9px;padding:8px 11px;cursor:pointer;font-weight:750}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:330px;margin-top:10px}.inputs label{color:var(--muted);font-size:12px;font-weight:700;display:grid;gap:4px}
+.empty{border:1px dashed rgba(255,255,255,.22);border-radius:14px;padding:18px;color:var(--muted);text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--gold);color:#241600;font-weight:850;border-radius:999px;padding:12px 18px;box-shadow:0 18px 45px rgba(0,0,0,.35);display:none;max-width:92vw;text-align:center}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.hero{align-items:flex-start;flex-direction:column}.quick{justify-content:flex-start}.item{flex-direction:column;align-items:flex-start}.actions{justify-content:flex-start}.clock{font-size:36px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon-192.png" alt="SSC Daily Track icon"><div><h1>Standalone Study Timer</h1><p>Topic-wise • Offline • Background continuous</p></div></div>
+  <a class="btn ghost" href="index.html">Open Daily Track</a>
+</header>
+<main>
+  <section class="card hero">
+    <div>
+      <h2 style="margin:0 0 8px">Timer start pannitu app close pannalum time continue aagum</h2>
+      <p class="muted">Start time save aagum. Background, offline, screen lock, app close — edhu aanalum marupadiyum open panna correct elapsed time kaatum. Ovvoru topic-kum separate timer run pannalam.</p>
+      <span id="netStatus" class="pill">Offline-ready</span>
+      <button id="wakeBtn" class="btn ghost" type="button">Keep screen awake</button>
+    </div>
+    <div class="quick">
+      <button class="btn ghost" data-quick="Maths" type="button">+ Maths</button>
+      <button class="btn ghost" data-quick="English" type="button">+ English</button>
+      <button class="btn ghost" data-quick="GK" type="button">+ GK</button>
+      <button class="btn ghost" data-quick="Reasoning" type="button">+ Reasoning</button>
+    </div>
+  </section>
+  <div class="grid">
+    <section class="card">
+      <h2>Create topic timer</h2>
+      <form id="timerForm" class="form">
+        <label>Subject<select name="subject"><option>Maths</option><option>English</option><option>GK</option><option>Reasoning</option><option>Test</option><option>Analysis</option></select></label>
+        <label>Topic<input name="topic" placeholder="Eg: Percentage PYQ" required></label>
+        <label>Notes<input name="notes" placeholder="Optional"></label>
+        <label class="checkline"><input name="startNow" type="checkbox" checked> Create pannadhum start pannu</label>
+        <label class="checkline"><input name="createRevision" type="checkbox" checked> Save pannum podhu 1-4-7 revision create pannu</label>
+        <button class="btn gold" type="submit">Create timer</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Your timers</h2>
+      <div id="timerList" class="list"></div>
+    </section>
+  </div>
+</main>
+<div id="toast" class="toast"></div>
+<script>
+const KEY='ssc_standalone_timers_v1';
+const MAIN_KEY='sscDailyTrack.v1';
+const COLORS={Maths:'#ffc94d',English:'#62b6ff',GK:'#35d99a',Reasoning:'#c792ff',Test:'#ff9d5c',Analysis:'#ff6b9d'};
+const $=id=>document.getElementById(id);
+const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let timers=[];
+try{timers=JSON.parse(localStorage.getItem(KEY))||[]}catch{timers=[]}
+let wakeLock=null;
+function save(){localStorage.setItem(KEY,JSON.stringify(timers));render()}
+function elapsed(t){return (Number(t.accumulatedMs)||0)+(t.running&&t.startedAt?Math.max(0,Date.now()-t.startedAt):0)}
+function clock(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')}
+function toast(msg){const el=$('toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',2800)}
+function localISO(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return localISO(d)}
+function render(){
+  $('netStatus').textContent=navigator.onLine?'Online • Offline-layum timer continue aagum':'Offline • Timer continue aagudhu ✓';
+  $('timerList').innerHTML=timers.length?timers.map(t=>`
+    <div class="item ${t.running?'running':''}">
+      <div style="flex:1">
+        <h3><span style="color:${COLORS[t.subject]}">●</span> ${esc(t.topic)}</h3>
+        <p>${esc(t.subject)} • ${t.running?'Running — background/offline continue aagum':'Paused'}${t.notes?' • '+esc(t.notes):''}</p>
+        <div class="clock" data-clock="${t.id}">${clock(elapsed(t))}</div>
+        <div class="inputs">
+          <label>Questions<input type="number" min="0" step="1" value="${t.questions||0}" data-q="${t.id}"></label>
+          <label>Correct<input type="number" min="0" step="1" value="${t.correct||0}" data-c="${t.id}"></label>
+        </div>
+      </div>
+      <div class="actions">
+        ${t.running?`<button class="icon-btn" data-pause="${t.id}">Pause</button>`:`<button class="icon-btn" data-start="${t.id}">Start</button>`}
+        <button class="icon-btn" data-save="${t.id}">Stop &amp; Save</button>
+        <button class="icon-btn" data-reset="${t.id}">Reset</button>
+        <button class="icon-btn" data-delete="${t.id}">Delete</button>
+      </div>
+    </div>`).join(''):'<div class="empty">Topic timer create pannunga.</div>';
+}
+function createTimer(subject,topic,notes='',startNow=true,createRevision=true){
+  timers.unshift({id:uid(),subject,topic,notes,accumulatedMs:0,startedAt:startNow?Date.now():null,running:startNow,questions:0,correct:0,createRevision,createdAt:new Date().toISOString()});
+  save();toast(startNow?'Timer started ✓':'Timer created');
+}
+document.addEventListener('click',e=>{
+  const quick=e.target.closest('[data-quick]');
+  if(quick){createTimer(quick.dataset.quick,quick.dataset.quick+' Study');return}
+  const start=e.target.closest('[data-start]');
+  if(start){const t=timers.find(x=>x.id===start.dataset.start);if(t){t.running=true;t.startedAt=Date.now();save();toast('Timer started ✓')}return}
+  const pause=e.target.closest('[data-pause]');
+  if(pause){const t=timers.find(x=>x.id===pause.dataset.pause);if(t){t.accumulatedMs=elapsed(t);t.running=false;t.startedAt=null;save();toast('Timer paused')}return}
+  const reset=e.target.closest('[data-reset]');
+  if(reset&&confirm('Timer reset pannalama?')){const t=timers.find(x=>x.id===reset.dataset.reset);if(t){t.accumulatedMs=0;t.startedAt=t.running?Date.now():null;save()}return}
+  const del=e.target.closest('[data-delete]');
+  if(del&&confirm('Timer delete pannalama?')){timers=timers.filter(x=>x.id!==del.dataset.delete);save();return}
+  const saveBtn=e.target.closest('[data-save]');
+  if(saveBtn){
+    const t=timers.find(x=>x.id===saveBtn.dataset.save);if(!t)return;
+    const questions=Number(document.querySelector(`[data-q="${t.id}"]`)?.value)||0;
+    const correct=Number(document.querySelector(`[data-c="${t.id}"]`)?.value)||0;
+    if(correct>questions){toast('Correct, total questions vida adhigama iruka mudiyadhu');return}
+    const minutes=Math.max(1,Math.round(elapsed(t)/60000));
+    let main={};
+    try{main=JSON.parse(localStorage.getItem(MAIN_KEY))||{}}catch{main={}}
+    main.studySessions=Array.isArray(main.studySessions)?main.studySessions:[];
+    main.revisions=Array.isArray(main.revisions)?main.revisions:[];
+    main.studySessions.push({id:uid(),date:localISO(),subject:t.subject,topic:t.topic,minutes,questions,correct,notes:t.notes||'Standalone study timer',createdAt:new Date().toISOString()});
+    if(t.createRevision&&['Maths','English','GK','Reasoning'].includes(t.subject)){
+      const exists=main.revisions.some(r=>r.subject===t.subject&&r.topic.toLowerCase()===t.topic.toLowerCase()&&r.learnedDate===localISO()&&r.status!=='completed');
+      if(!exists)main.revisions.push({id:uid(),subject:t.subject,topic:t.topic,learnedDate:localISO(),notes:t.notes||'',stage:0,status:'active',completedDates:[],createdAt:new Date().toISOString()});
+    }
+    main.updatedAt=new Date().toISOString();
+    localStorage.setItem(MAIN_KEY,JSON.stringify(main));
+    timers=timers.filter(x=>x.id!==t.id);
+    save();toast(minutes+' mins Daily Track-la saved ✓');
+  }
+});
+$('timerForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(e.target));
+  createTimer(d.subject,d.topic.trim(),d.notes.trim(),Boolean(d.startNow),Boolean(d.createRevision));
+  e.target.reset();e.target.startNow.checked=true;e.target.createRevision.checked=true;
+});
+$('wakeBtn').addEventListener('click',async()=>{
+  try{
+    if(wakeLock){await wakeLock.release();wakeLock=null;$('wakeBtn').textContent='Keep screen awake';toast('Screen awake off')}
+    else if('wakeLock' in navigator){wakeLock=await navigator.wakeLock.request('screen');$('wakeBtn').textContent='Screen awake ON';toast('Screen awake ON ✓')}
+    else toast('Indha browser-la wake lock support illa, aana timer background-la continue aagum');
+  }catch{toast('Wake lock start panna mudiyala, aana timer continue aagum')}
+});
+setInterval(()=>{document.querySelectorAll('[data-clock]').forEach(el=>{const t=timers.find(x=>x.id===el.dataset.clock);if(t)el.textContent=clock(elapsed(t))})},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+window.addEventListener('online',render);window.addEventListener('offline',render);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
