@@ -403,16 +403,18 @@ function renderStudy() {
   const date = $('recordDate').value || selectedDate;
   $('recordDate').value = date;
   const sessions = sessionsOn(date).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const customSessions = sessions.filter((x) => !x.checkId);
+  const timetableMins = sessions.filter((x) => x.checkId).reduce((sum, x) => sum + (Number(x.minutes) || 0), 0);
   const total = minutesOn(date);
   const questions = sessions.reduce((s, x) => s + (Number(x.questions) || 0), 0);
   const correct = sessions.reduce((s, x) => s + (Number(x.correct) || 0), 0);
   $('daySummary').innerHTML = `
     <span class="pill">${prettyDate(date)}</span>
     <span class="pill">Total ${fmtMins(total)}</span>
-    <span class="pill">${sessions.length} sessions</span>
+    <span class="pill">${customSessions.length} custom sessions</span>${timetableMins ? `<span class="pill">Timetable time ${fmtMins(timetableMins)} included</span>` : ''}
     <span class="pill">${questions} questions</span>
     <span class="pill">Accuracy ${pct(correct, questions)}%</span>`;
-  $('studyList').innerHTML = sessions.length ? sessions.map((s) => `
+  $('studyList').innerHTML = customSessions.length ? customSessions.map((s) => `
     <div class="item">
       <div>
         <h4><span class="dot" style="background:${SUBJECT_COLORS[s.subject]}"></span>${esc(s.topic || s.subject)}</h4>
@@ -421,7 +423,7 @@ function renderStudy() {
       </div>
       <div class="item-actions"><button class="icon-btn" data-delete-study="${s.id}" type="button">Delete</button></div>
     </div>`).join('')
-    : '<div class="empty">Indha date-la study record illa.</div>';
+    : '<div class="empty">Indha date-la custom study record illa. Timetable time total-la add aayiruku.</div>';
 
   const byDay = {};
   state.studySessions.forEach((s) => { byDay[s.date] = (byDay[s.date] || 0) + (Number(s.minutes) || 0); });
@@ -671,7 +673,7 @@ function renderHistory() {
       <span class="day-num">${day}</span><span class="day-hours">${mins ? fmtMins(mins) : ''}</span></button>`;
   }
   $('calendarGrid').innerHTML = cells;
-  const sessions = sessionsOn(historyDate);
+  const sessions = sessionsOn(historyDate).filter((x) => !x.checkId);
   const mocks = state.mocks.filter((m) => m.date === historyDate);
   const mistakes = state.mistakes.filter((m) => m.date === historyDate);
   $('historyTitle').textContent = prettyDate(historyDate);
@@ -1232,7 +1234,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=10').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=11').catch(() => {});
   }
 }
 
