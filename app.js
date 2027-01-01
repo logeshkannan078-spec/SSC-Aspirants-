@@ -916,12 +916,11 @@ function bindEvents() {
   $('studyForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target));
-    const questions = Number(data.questions) || 0;
-    const correct = Number(data.correct) || 0;
-    if (correct > questions) { toast('Correct questions, total questions vida adhigama iruka mudiyadhu'); return; }
+    const minutes = (Number(data.hours) || 0) * 60 + (Number(data.minutesPart) || 0);
+    if (!minutes) { toast('Hours / Minutes enter pannunga'); return; }
     state.studySessions.push({
       id: uid(), date: data.date, subject: data.subject, topic: data.topic.trim(),
-      minutes: Number(data.minutes), questions, correct, notes: data.notes.trim(),
+      minutes, questions: 0, correct: 0, notes: data.notes.trim(),
       createdAt: new Date().toISOString()
     });
     let revisionMsg = '';
@@ -1234,7 +1233,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=11').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=12').catch(() => {});
   }
 }
 

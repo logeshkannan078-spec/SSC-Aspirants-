@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1530">
   <title>SSC Daily Track</title>
-  <link rel="manifest" href="manifest.webmanifest?v=11">
+  <link rel="manifest" href="manifest.webmanifest?v=12">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <script>
@@ -13,7 +13,7 @@
     document.documentElement.classList.add('app-loading');
     setTimeout(function(){document.documentElement.classList.remove('app-loading')},2500);})();
   </script>
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -122,9 +122,8 @@
               <option value="Series"></option><option value="Puzzles"></option>
             </datalist>
             <div class="form-row">
-              <label>Minutes <input name="minutes" type="number" min="1" max="720" step="1" required></label>
-              <label>Questions <input name="questions" type="number" min="0" step="1" value="0"></label>
-              <label>Correct <input name="correct" type="number" min="0" step="1" value="0"></label>
+              <label>Hours <input name="hours" type="number" min="0" max="12" step="1" value="0"></label>
+              <label>Minutes <input name="minutesPart" type="number" min="0" max="59" step="1" value="0"></label>
             </div>
             <label>Notes <textarea name="notes" rows="2" placeholder="Mistake / important point"></textarea></label>
             <label class="checkline"><input name="createRevision" type="checkbox" checked> Create automatic 1-4-7 revision plan</label>
@@ -417,6 +416,6 @@
 
   <footer>Consistency + Conceptual Clarity + Accuracy + Speed = SSC Success</footer>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script type="module" src="app.js?v=11"></script>
+  <script type="module" src="app.js?v=12"></script>
 </body>
 </html>
