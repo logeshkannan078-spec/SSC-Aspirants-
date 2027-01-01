@@ -247,15 +247,23 @@ function migrateLegacyLocal() {
 function sessionsOn(date) {
   return state.studySessions.filter((s) => s.date === date);
 }
+// Custom topic records are the breakdown of timetable time, so per subject
+// per day count max(timetable, custom) — never both added together.
+function effectiveMinutes(sessions) {
+  const bySubject = {};
+  sessions.forEach((s) => {
+    const entry = bySubject[s.subject] || (bySubject[s.subject] = { timetable: 0, custom: 0 });
+    entry[s.checkId ? 'timetable' : 'custom'] += Number(s.minutes) || 0;
+  });
+  return Object.values(bySubject).reduce((sum, e) => sum + Math.max(e.timetable, e.custom), 0);
+}
 function minutesOn(date, subject) {
-  return sessionsOn(date)
-    .filter((s) => !subject || s.subject === subject)
-    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  return effectiveMinutes(sessionsOn(date).filter((s) => !subject || s.subject === subject));
 }
 function minutesBetween(fromISO, toISO, subject) {
-  return state.studySessions
-    .filter((s) => s.date >= fromISO && s.date <= toISO && (!subject || s.subject === subject))
-    .reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+  let total = 0;
+  for (let day = fromISO; day <= toISO; day = addDays(day, 1)) total += minutesOn(day, subject);
+  return total;
 }
 function revisionDueDate(rev) {
   if (rev.status === 'completed') return null;
@@ -426,7 +434,7 @@ function renderStudy() {
     : '<div class="empty">Indha date-la custom study record illa. Timetable time total-la add aayiruku.</div>';
 
   const byDay = {};
-  state.studySessions.forEach((s) => { byDay[s.date] = (byDay[s.date] || 0) + (Number(s.minutes) || 0); });
+  [...new Set(state.studySessions.map((s) => s.date))].forEach((day) => { byDay[day] = minutesOn(day); });
   const recent = Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10);
   $('recentDays').innerHTML = recent.length ? recent.map(([day, mins]) => `
     <button class="item" data-open-day="${day}" type="button" style="width:100%;text-align:left;color:inherit;cursor:pointer">
@@ -1233,7 +1241,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=12').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=13').catch(() => {});
   }
 }
 
