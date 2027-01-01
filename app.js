@@ -103,7 +103,7 @@ function normalizeState(raw) {
     mocks: Array.isArray(raw.mocks) ? raw.mocks : [],
     sundayPlans: Array.isArray(raw.sundayPlans) ? raw.sundayPlans : [],
     mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : [],
-    timers: Array.isArray(raw.timers) ? raw.timers : [],
+    timers: Array.isArray(raw.timers) ? raw.timers.map((t) => t && t.preset && t.topic === `${t.subject} Study` ? { ...t, topic: '' } : t) : [],
     legacySyllabus: raw.legacySyllabus && typeof raw.legacySyllabus === 'object' ? raw.legacySyllabus : {},
     legacyImportedAt: raw.legacyImportedAt || null
   };
@@ -346,7 +346,7 @@ function fmtClock(ms) {
 function renderDashboardExtras() {
   const running = state.timers.filter((t) => t.running);
   $('dashTimers').innerHTML = running.length ? running.map((t) => `
-    <div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.topic)}</h4>
+    <div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.topic || `${t.subject} Stopwatch`)}</h4>
     <p>${esc(t.subject)} • Running in background</p></div>
     <strong class="timer-clock" data-timer-clock="${t.id}" style="font-size:24px">${fmtClock(timerElapsedMs(t))}</strong></div>`).join('')
     : '<div class="empty">Running timer illa. Study Timer tab-la topic timer start pannunga.</div>';
@@ -598,7 +598,7 @@ function renderTimers() {
   let addedPreset = false;
   ['Maths', 'English', 'GK', 'Reasoning'].forEach((subject) => {
     if (!state.timers.some((t) => t.preset && t.subject === subject)) {
-      state.timers.push({ id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() });
+      state.timers.push({ id: uid(), subject, topic: '', accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() });
       addedPreset = true;
     }
   });
@@ -610,9 +610,10 @@ function renderTimers() {
   $('timerList').innerHTML = state.timers.length ? state.timers.map((t) => `
     <div class="item timer-card ${t.running ? 'running' : ''}">
       <div style="flex:1">
-        <h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.topic)}</h4>
+        <h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.preset ? `${t.subject} Stopwatch` : (t.topic || t.subject))}</h4>
         <p>${esc(t.subject)} • ${t.running ? 'Running — app close pannalum continue aagum' : 'Paused'}${t.notes ? ` • ${esc(t.notes)}` : ''}</p>
         <div class="timer-clock" data-timer-clock="${t.id}">${fmtClock(timerElapsedMs(t))}</div>
+        <label class="small muted">Custom topic (optional)<input value="${esc(t.topic || '')}" data-timer-topic="${t.id}" placeholder="Eg: Percentage PYQ — neenga type panna mattum save aagum"></label>
         <div class="timer-inputs">
           <label>Questions<input type="number" min="0" step="1" value="${t.questions || 0}" data-timer-questions="${t.id}"></label>
           <label>Correct<input type="number" min="0" step="1" value="${t.correct || 0}" data-timer-correct="${t.id}"></label>
@@ -756,7 +757,7 @@ function bindEvents() {
       const subject = quickTimer.dataset.quickTimer;
       let timer = state.timers.find((t) => t.preset && t.subject === subject);
       if (!timer) {
-        timer = { id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() };
+        timer = { id: uid(), subject, topic: '', accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() };
         state.timers.push(timer);
       }
       if (!timer.running) { timer.running = true; timer.startedAt = Date.now(); }
@@ -795,15 +796,17 @@ function bindEvents() {
         const questions = Number(qInput?.value) || 0;
         const correct = Number(cInput?.value) || 0;
         if (correct > questions) { toast('Correct questions, total questions vida adhigama iruka mudiyadhu'); return; }
+        const topicInput = document.querySelector(`[data-timer-topic="${timer.id}"]`);
+        const customTopic = (topicInput ? topicInput.value : timer.topic || '').trim();
         const minutes = Math.max(1, Math.round(timerElapsedMs(timer) / 60000));
         state.studySessions.push({
-          id: uid(), date: localISO(), subject: timer.subject, topic: timer.topic,
-          minutes, questions, correct, notes: timer.notes || 'Study timer',
+          id: uid(), date: localISO(), subject: timer.subject, topic: customTopic,
+          minutes, questions, correct, notes: timer.notes || '',
           createdAt: new Date().toISOString()
         });
         let revisionMsg = '';
-        if (timer.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(timer.subject)) {
-          revisionMsg = addRevision(timer.subject, timer.topic, localISO(), timer.notes || '') ? ' • 1-4-7 revision created' : '';
+        if (customTopic && timer.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(timer.subject)) {
+          revisionMsg = addRevision(timer.subject, customTopic, localISO(), timer.notes || '') ? ' • 1-4-7 revision created' : '';
         }
         state.timers = state.timers.filter((t) => t.id !== timer.id);
         selectedDate = localISO(); historyDate = localISO();
@@ -914,7 +917,7 @@ function bindEvents() {
       createdAt: new Date().toISOString()
     });
     let revisionMsg = '';
-    if (data.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(data.subject)) {
+    if (data.topic.trim() && data.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(data.subject)) {
       revisionMsg = addRevision(data.subject, data.topic.trim(), data.date, data.notes.trim())
         ? ' • 1-4-7 revision created' : '';
     }
@@ -1223,7 +1226,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=8').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=9').catch(() => {});
   }
 }
 
