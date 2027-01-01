@@ -595,6 +595,14 @@ function renderSunday() {
 
 
 function renderTimers() {
+  let addedPreset = false;
+  ['Maths', 'English', 'GK', 'Reasoning'].forEach((subject) => {
+    if (!state.timers.some((t) => t.preset && t.subject === subject)) {
+      state.timers.push({ id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() });
+      addedPreset = true;
+    }
+  });
+  if (addedPreset) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const running = state.timers.filter((t) => t.running).length;
   $('timerSummary').textContent = `${state.timers.length} timers • ${running} running`;
   $('timerNetStatus').textContent = navigator.onLine ? 'Online • Offline-layum timer continue aagum' : 'Offline • Timer continue aagudhu ✓';
@@ -616,7 +624,7 @@ function renderTimers() {
           : `<button class="icon-btn" data-timer-start="${t.id}" type="button">Start</button>`}
         <button class="icon-btn" data-timer-save="${t.id}" type="button">Stop &amp; Save</button>
         <button class="icon-btn" data-timer-reset="${t.id}" type="button">Reset</button>
-        <button class="icon-btn" data-timer-delete="${t.id}" type="button">Delete</button>
+        ${t.preset ? '' : `<button class="icon-btn" data-timer-delete="${t.id}" type="button">Delete</button>`}
       </div>
     </div>`).join('')
     : '<div class="empty">Topic timer create pannunga. Ovvoru topic-kum separate-a time track pannalam.</div>';
@@ -737,12 +745,13 @@ function bindEvents() {
     const quickTimer = event.target.closest('[data-quick-timer]');
     if (quickTimer) {
       const subject = quickTimer.dataset.quickTimer;
-      state.timers.unshift({
-        id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0,
-        startedAt: Date.now(), running: true, questions: 0, correct: 0,
-        notes: '', createRevision: true, createdAt: new Date().toISOString()
-      });
-      saveState(`${subject} timer started ✓`);
+      let timer = state.timers.find((t) => t.preset && t.subject === subject);
+      if (!timer) {
+        timer = { id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0, startedAt: null, running: false, questions: 0, correct: 0, notes: '', createRevision: true, preset: true, createdAt: new Date().toISOString() };
+        state.timers.push(timer);
+      }
+      if (!timer.running) { timer.running = true; timer.startedAt = Date.now(); }
+      saveState(`${subject} stopwatch started ✓`);
     }
     const timerStart = event.target.closest('[data-timer-start]');
     if (timerStart) {

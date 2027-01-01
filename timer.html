@@ -50,12 +50,17 @@ input,select{width:100%;border:1px solid var(--line);background:rgba(3,8,25,.55)
       <button id="wakeBtn" class="btn ghost" type="button">Keep screen awake</button>
     </div>
     <div class="quick">
-      <button class="btn ghost" data-quick="Maths" type="button">+ Maths</button>
-      <button class="btn ghost" data-quick="English" type="button">+ English</button>
-      <button class="btn ghost" data-quick="GK" type="button">+ GK</button>
-      <button class="btn ghost" data-quick="Reasoning" type="button">+ Reasoning</button>
+      <button class="btn ghost" data-quick="Maths" type="button">▶ Maths stopwatch</button>
+      <button class="btn ghost" data-quick="English" type="button">▶ English stopwatch</button>
+      <button class="btn ghost" data-quick="GK" type="button">▶ GK stopwatch</button>
+      <button class="btn ghost" data-quick="Reasoning" type="button">▶ Reasoning stopwatch</button>
     </div>
   </section>
+  <section class="card" style="margin-bottom:16px">
+      <h2>Subject stopwatches</h2>
+      <p class="muted">Maths, English, GK, Reasoning — naalu subject-kum stopwatch ready. Start press panna run aagum. Ella stopwatch-um ore nerathula run pannalam. Pazhaya offline/background method appadiye iruku.</p>
+      <div id="subjectStopwatches" class="list"></div>
+    </section>
   <div class="grid">
     <section class="card">
       <h2>Create topic timer</h2>
@@ -69,7 +74,7 @@ input,select{width:100%;border:1px solid var(--line);background:rgba(3,8,25,.55)
       </form>
     </section>
     <section class="card">
-      <h2>Your timers</h2>
+      <h2>Topic timers</h2>
       <div id="timerList" class="list"></div>
     </section>
   </div>
@@ -85,32 +90,51 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let timers=[];
 try{timers=JSON.parse(localStorage.getItem(KEY))||[]}catch{timers=[]}
 let wakeLock=null;
+const SUBJECTS=['Maths','English','GK','Reasoning'];
+function ensurePresets(){
+  SUBJECTS.forEach(subject=>{
+    if(!timers.some(t=>t.preset&&t.subject===subject)){
+      timers.push({id:uid(),subject,topic:subject+' Study',notes:'',accumulatedMs:0,startedAt:null,running:false,questions:0,correct:0,createRevision:true,preset:true,laps:[],createdAt:new Date().toISOString()});
+    }
+  });
+}
+ensurePresets();
 function save(){localStorage.setItem(KEY,JSON.stringify(timers));render()}
 function elapsed(t){return (Number(t.accumulatedMs)||0)+(t.running&&t.startedAt?Math.max(0,Date.now()-t.startedAt):0)}
 function clock(ms){const s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')}
 function toast(msg){const el=$('toast');el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',2800)}
 function localISO(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function addDays(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return localISO(d)}
-function render(){
-  $('netStatus').textContent=navigator.onLine?'Online • Offline-layum timer continue aagum':'Offline • Timer continue aagudhu ✓';
-  $('timerList').innerHTML=timers.length?timers.map(t=>`
+function timerCard(t){
+  return `
     <div class="item ${t.running?'running':''}">
       <div style="flex:1">
-        <h3><span style="color:${COLORS[t.subject]}">●</span> ${esc(t.topic)}</h3>
-        <p>${esc(t.subject)} • ${t.running?'Running — background/offline continue aagum':'Paused'}${t.notes?' • '+esc(t.notes):''}</p>
+        <h3><span style="color:${COLORS[t.subject]}">●</span> ${esc(t.preset?t.subject+' Stopwatch':t.topic)}</h3>
+        <p>${esc(t.subject)} • ${t.running?'Running — background/offline continue aagum':'Paused / Ready'}${t.notes?' • '+esc(t.notes):''}</p>
         <div class="clock" data-clock="${t.id}">${clock(elapsed(t))}</div>
+        ${t.preset?`<label class="small muted">Topic name<input value="${esc(t.topic)}" data-topic-name="${t.id}" placeholder="Eg: Percentage PYQ"></label>`:''}
         <div class="inputs">
           <label>Questions<input type="number" min="0" step="1" value="${t.questions||0}" data-q="${t.id}"></label>
           <label>Correct<input type="number" min="0" step="1" value="${t.correct||0}" data-c="${t.id}"></label>
         </div>
+        ${(t.laps&&t.laps.length)?`<p>Laps: ${t.laps.map((lap,i)=>`Lap ${i+1} ${clock(lap)}`).join(' • ')}</p>`:''}
       </div>
       <div class="actions">
-        ${t.running?`<button class="icon-btn" data-pause="${t.id}">Pause</button>`:`<button class="icon-btn" data-start="${t.id}">Start</button>`}
+        ${t.running?`<button class="icon-btn" data-pause="${t.id}">Pause</button>`:`<button class="icon-btn" data-start="${t.id}">▶ Start</button>`}
+        <button class="icon-btn" data-lap="${t.id}">Lap</button>
         <button class="icon-btn" data-save="${t.id}">Stop &amp; Save</button>
         <button class="icon-btn" data-reset="${t.id}">Reset</button>
-        <button class="icon-btn" data-delete="${t.id}">Delete</button>
+        ${t.preset?'':`<button class="icon-btn" data-delete="${t.id}">Delete</button>`}
       </div>
-    </div>`).join(''):'<div class="empty">Topic timer create pannunga.</div>';
+    </div>`;
+}
+function render(){
+  ensurePresets();
+  $('netStatus').textContent=navigator.onLine?'Online • Offline-layum timer continue aagum':'Offline • Timer continue aagudhu ✓';
+  const presets=SUBJECTS.map(subject=>timers.find(t=>t.preset&&t.subject===subject)).filter(Boolean);
+  const custom=timers.filter(t=>!t.preset);
+  $('subjectStopwatches').innerHTML=presets.map(timerCard).join('');
+  $('timerList').innerHTML=custom.length?custom.map(timerCard).join(''):'<div class="empty">Topic timer create pannunga. Subject stopwatches mela ready-a iruku.</div>';
 }
 function createTimer(subject,topic,notes='',startNow=true,createRevision=true){
   timers.unshift({id:uid(),subject,topic,notes,accumulatedMs:0,startedAt:startNow?Date.now():null,running:startNow,questions:0,correct:0,createRevision,createdAt:new Date().toISOString()});
@@ -118,18 +142,22 @@ function createTimer(subject,topic,notes='',startNow=true,createRevision=true){
 }
 document.addEventListener('click',e=>{
   const quick=e.target.closest('[data-quick]');
-  if(quick){createTimer(quick.dataset.quick,quick.dataset.quick+' Study');return}
+  if(quick){ensurePresets();const t=timers.find(x=>x.preset&&x.subject===quick.dataset.quick);if(t&&!t.running){t.running=true;t.startedAt=Date.now();save();toast(quick.dataset.quick+' stopwatch started ✓')}else toast(quick.dataset.quick+' stopwatch already running');document.getElementById('subjectStopwatches').scrollIntoView({behavior:'smooth'});return}
   const start=e.target.closest('[data-start]');
   if(start){const t=timers.find(x=>x.id===start.dataset.start);if(t){t.running=true;t.startedAt=Date.now();save();toast('Timer started ✓')}return}
   const pause=e.target.closest('[data-pause]');
   if(pause){const t=timers.find(x=>x.id===pause.dataset.pause);if(t){t.accumulatedMs=elapsed(t);t.running=false;t.startedAt=null;save();toast('Timer paused')}return}
+  const lap=e.target.closest('[data-lap]');
+  if(lap){const t=timers.find(x=>x.id===lap.dataset.lap);if(t){t.laps=Array.isArray(t.laps)?t.laps:[];t.laps.push(elapsed(t));save();toast('Lap '+t.laps.length+': '+clock(elapsed(t)))}return}
   const reset=e.target.closest('[data-reset]');
-  if(reset&&confirm('Timer reset pannalama?')){const t=timers.find(x=>x.id===reset.dataset.reset);if(t){t.accumulatedMs=0;t.startedAt=t.running?Date.now():null;save()}return}
+  if(reset&&confirm('Timer reset pannalama?')){const t=timers.find(x=>x.id===reset.dataset.reset);if(t){t.accumulatedMs=0;t.laps=[];t.startedAt=t.running?Date.now():null;save()}return}
   const del=e.target.closest('[data-delete]');
   if(del&&confirm('Timer delete pannalama?')){timers=timers.filter(x=>x.id!==del.dataset.delete);save();return}
   const saveBtn=e.target.closest('[data-save]');
   if(saveBtn){
     const t=timers.find(x=>x.id===saveBtn.dataset.save);if(!t)return;
+    const topicInput=document.querySelector(`[data-topic-name="${t.id}"]`);
+    if(topicInput&&topicInput.value.trim())t.topic=topicInput.value.trim();
     const questions=Number(document.querySelector(`[data-q="${t.id}"]`)?.value)||0;
     const correct=Number(document.querySelector(`[data-c="${t.id}"]`)?.value)||0;
     if(correct>questions){toast('Correct, total questions vida adhigama iruka mudiyadhu');return}
@@ -146,6 +174,7 @@ document.addEventListener('click',e=>{
     main.updatedAt=new Date().toISOString();
     localStorage.setItem(MAIN_KEY,JSON.stringify(main));
     timers=timers.filter(x=>x.id!==t.id);
+    ensurePresets();
     save();toast(minutes+' mins Daily Track-la saved ✓');
   }
 });
@@ -166,7 +195,7 @@ setInterval(()=>{document.querySelectorAll('[data-clock]').forEach(el=>{const t=
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 window.addEventListener('online',render);window.addEventListener('offline',render);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-render();
+save();
 </script>
 </body>
 </html>

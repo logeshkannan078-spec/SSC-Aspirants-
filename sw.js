@@ -1,4 +1,4 @@
-const CACHE = 'ssc-daily-track-v4';
+const CACHE = 'ssc-daily-track-v5';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './timer.html', './firebase-config.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (event) => {
