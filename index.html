@@ -2,195 +2,474 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SSC & RRB Daily Track</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SSC & RRB Daily Track v2</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const DEFAULT_FB = {
+      apiKey: "AIzaSyA3PZhgJeAz5HKLGBBNUqAKf_JPCH9vOwI",
+      authDomain: "ssc-daily-track.firebaseapp.com",
+      projectId: "ssc-daily-track",
+      storageBucket: "ssc-daily-track.firebasestorage.app",
+      messagingSenderId: "44551326187",
+      appId: "1:44551326187:web:eeb3f1b754d7b2d9e471ae",
+      measurementId: "G-R0TZ8B0PWP"
+    };
+
+    let app = null, auth = null, db = null, currentUser = null;
+
+    window.initFirebase = function (cfg) {
+      try {
+        const config = cfg || JSON.parse(document.getElementById("fbConfigInput").value);
+        app = initializeApp(config, "ssc-track-" + Date.now());
+        auth = getAuth(app);
+        db = getFirestore(app);
+        localStorage.setItem("ssc_fb_cfg_v2", JSON.stringify(config));
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          updateAuthUI();
+          if (user) window.syncCloud("pull");
+        });
+        setCloudStatus("Firebase connected (" + config.projectId + ")");
+      } catch (e) {
+        setCloudStatus("Firebase config error: " + e.message);
+      }
+    };
+
+    window.googleSignIn = async function () {
+      if (!auth) window.initFirebase();
+      if (!auth) return;
+      try {
+        const provider = new GoogleAuthProvider();
+        const res = await signInWithPopup(auth, provider);
+        currentUser = res.user;
+        updateAuthUI();
+        toast("Signed in as " + res.user.email);
+        await window.syncCloud("pull");
+      } catch (e) {
+        toast("Sign-in failed: " + (e.code || e.message));
+        setCloudStatus("Auth error: " + (e.code || e.message));
+      }
+    };
+
+    window.googleSignOut = async function () {
+      if (!auth) return;
+      await signOut(auth);
+      currentUser = null;
+      updateAuthUI();
+      toast("Signed out");
+    };
+
+    window.syncCloud = async function (mode = "push") {
+      if (!db || !currentUser) {
+        toast("Sign in with Google first");
+        return;
+      }
+      const ref = doc(db, "users", currentUser.uid, "appState", "v2");
+      try {
+        if (mode === "pull") {
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            const remote = snap.data();
+            if (remote && remote.updatedAt && (!window.appState.updatedAt || remote.updatedAt >= window.appState.updatedAt)) {
+              window.appState = { ...window.defaultState(), ...remote };
+              window.saveLocal(false);
+              window.renderAll();
+              setCloudStatus("Synced from cloud (" + new Date().toLocaleTimeString() + ")");
+              return;
+            }
+          }
+        }
+        window.appState.updatedAt = Date.now();
+        await setDoc(ref, window.appState, { merge: true });
+        setCloudStatus("Saved to cloud (" + new Date().toLocaleTimeString() + ")");
+        toast("Cloud sync complete");
+      } catch (e) {
+        setCloudStatus("Sync error: " + (e.code || e.message));
+        toast("Sync failed: " + (e.code || e.message));
+      }
+    };
+
+    function updateAuthUI() {
+      const el = document.getElementById("authStatus");
+      const badge = document.getElementById("syncBadge");
+      if (currentUser) {
+        el.textContent = "Signed in: " + (currentUser.displayName || currentUser.email);
+        badge.textContent = "Cloud synced";
+        badge.style.color = "#4ade80";
+      } else {
+        el.textContent = "Not signed in (Local save active)";
+        badge.textContent = "Local save active";
+        badge.style.color = "#93c5fd";
+      }
+    }
+
+    function setCloudStatus(msg) {
+      const el = document.getElementById("cloudStatus");
+      if (el) el.textContent = msg;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const saved = localStorage.getItem("ssc_fb_cfg_v2");
+      const cfg = saved ? JSON.parse(saved) : DEFAULT_FB;
+      const inp = document.getElementById("fbConfigInput");
+      if (inp) inp.value = JSON.stringify(cfg, null, 2);
+      window.initFirebase(cfg);
+    });
+  </script>
   <style>
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #070d1a;
-      color: #e6eefc;
-      padding: 20px;
+    :root {
+      --bg: #070d1a; --panel: #0f1b33; --panel2: #132342; --line: #223863;
+      --ink: #eef4ff; --muted: #98aecf; --accent: #3b82f6; --accent2: #2563eb;
+      --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444;
     }
-    .card {
-      max-width: 920px;
-      margin: 0 auto;
-      background: #0f1b33;
-      border: 1px solid #223863;
-      border-radius: 14px;
-      padding: 20px;
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { width: 230px; background: #0a1428; border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 6px; }
+    .brand { font-weight: 800; font-size: 16px; padding: 6px 10px 14px; color: #60a5fa; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+    .nav-btn { width: 100%; text-align: left; background: transparent; color: var(--muted); border: 0; padding: 10px 12px; border-radius: 9px; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .nav-btn.active, .nav-btn:hover { background: rgba(59,130,246,.16); color: #fff; }
+    .main { flex: 1; padding: 20px; max-width: 1180px; margin: 0 auto; width: 100%; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .pill { background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .tabs-mobile { display: none; }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    h2 { margin: 0 0 10px; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 15px; color: #93c5fd; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .timer-val { font-size: 26px; font-weight: 800; margin: 8px 0 10px; font-variant-numeric: tabular-nums; }
+    button { background: var(--accent2); color: #fff; border: 0; border-radius: 8px; padding: 9px 13px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    button.sec { background: var(--panel2); border: 1px solid var(--line); color: var(--ink); }
+    button.danger { background: #7f1d1d; }
+    input, select, textarea { width: 100%; background: #070d1a; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font-size: 13px; }
+    .bar-wrap { height: 10px; background: #081224; border-radius: 999px; overflow: hidden; border: 1px solid var(--line); margin: 8px 0; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #38bdf8); transition: width .25s; }
+    .slot { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px; border-bottom: 1px solid #192d52; gap: 10px; }
+    .slot.done span { text-decoration: line-through; color: #86efac; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .view { display: none; }
+    .view.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #192d52; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #1d4ed8; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99; }
+    .toast.show { opacity: 1; }
+    @media (max-width: 820px) {
+      .sidebar { display: none; }
+      .main { padding: 14px; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .tabs-mobile { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
+      .tabs-mobile button { flex: 0 0 auto; }
     }
-    h1 { margin: 0 0 8px; font-size: 22px; color: #60a5fa; }
-    .sub { color: #9fb3d9; font-size: 14px; margin-bottom: 18px; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
-    button {
-      background: #2563eb;
-      color: #fff;
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.secondary { background: #1e293b; border: 1px solid #334155; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .box { background: #091224; border: 1px solid #1d3158; border-radius: 10px; padding: 12px; }
-    .timer { font-size: 24px; font-weight: 700; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
-    .slot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 12px;
-      border-bottom: 1px solid #1b2e52;
-      gap: 10px;
-    }
-    .slot.done { opacity: 0.65; text-decoration: line-through; }
-    textarea {
-      width: 100%;
-      min-height: 110px;
-      background: #070d1a;
-      color: #dbeafe;
-      border: 1px solid #284273;
-      border-radius: 8px;
-      padding: 10px;
-      box-sizing: border-box;
-      font-family: monospace;
-      font-size: 12px;
-    }
-    .status { margin-top: 10px; font-size: 13px; color: #93c5fd; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>SSC & RRB Daily Track</h1>
-    <div class="sub">Logesh • 12-Hour Timetable Checklist • Subject Stopwatches • Firebase Sync</div>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">SSC & RRB Track v2</div>
+    <button class="nav-btn active" data-tab="home">Home</button>
+    <button class="nav-btn" data-tab="timetable">Timetable Checklist</button>
+    <button class="nav-btn" data-tab="log">Daily Log & Timers</button>
+    <button class="nav-btn" data-tab="revision">1-4-7 Revision</button>
+    <button class="nav-btn" data-tab="tests">Mocks & Sunday</button>
+    <button class="nav-btn" data-tab="analytics">Analytics</button>
+    <button class="nav-btn" data-tab="settings">Settings & Cloud</button>
+  </aside>
 
-    <div class="grid" id="timers"></div>
-
-    <div class="row">
-      <button onclick="exportJson()">Download JSON Backup</button>
-      <button class="secondary" onclick="resetChecklist()">Reset Checklist</button>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2 style="margin:0;">SSC & RRB Daily Track</h2>
+        <div class="muted">Logesh • 10h/12h Mode • 4 Stopwatches • 1-4-7 Revision • Firebase Sync</div>
+      </div>
+      <div class="row">
+        <select id="modeSelect" style="width:auto;" onchange="setMode(this.value)">
+          <option value="12">12-Hour Mode</option>
+          <option value="10">10-Hour Mode</option>
+        </select>
+        <span class="pill" id="syncBadge">Local save active</span>
+      </div>
     </div>
 
-    <div id="checklist"></div>
+    <div class="tabs-mobile" id="mobileTabs"></div>
 
-    <h3 style="margin-top:22px;">Firebase Config (ssc-daily-track)</h3>
-    <textarea id="fbConfig">{
-  "apiKey": "AIzaSyA3PZhgJeAz5HKLGBBNUqAKf_JPCH9vOwI",
-  "authDomain": "ssc-daily-track.firebaseapp.com",
-  "projectId": "ssc-daily-track",
-  "storageBucket": "ssc-daily-track.firebasestorage.app",
-  "messagingSenderId": "44551326187",
-  "appId": "1:44551326187:web:eeb3f1b754d7b2d9e471ae",
-  "measurementId": "G-R0TZ8B0PWP"
-}</textarea>
-    <div class="status" id="status">Local save active. Paste this file into GitHub index.html to deploy.</div>
-  </div>
-
-  <script>
-    const SUBJECTS = ["Maths", "English", "Reasoning", "GK/GS"];
-    const TIMETABLE = [
-      "6:30-7:00 AM — Bath + Fresh Up",
-      "7:00-9:00 AM — Maths Concept",
-      "9:00-9:30 AM — Breakfast",
-      "9:30-11:00 AM — Maths Timed PYQ",
-      "11:00-11:15 AM — Break",
-      "11:15 AM-12:45 PM — Reasoning",
-      "12:45-1:30 PM — Lunch + Rest",
-      "1:30-3:30 PM — English",
-      "3:30-5:30 PM — GK",
-      "5:30-6:00 PM — Evening Walking",
-      "6:00-7:30 PM — Maths Speed + PYQ",
-      "7:30-8:00 PM — Dinner",
-      "8:00-9:00 PM — Daily Test - Special",
-      "9:00-9:30 PM — Analysis + Error Notebook",
-      "10:00 PM — Sleep"
-    ];
-
-    const state = JSON.parse(localStorage.getItem("ssc_rrb_v1") || "{}") || {};
-    state.sec = state.sec || { Maths: 0, English: 0, Reasoning: 0, "GK/GS": 0 };
-    state.done = state.done || {};
-    const running = {};
-
-    function fmt(s) {
-      const h = String(Math.floor(s / 3600)).padStart(2, "0");
-      const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-      const sec = String(s % 60).padStart(2, "0");
-      return `${h}:${m}:${sec}`;
-    }
-
-    function save() {
-      localStorage.setItem("ssc_rrb_v1", JSON.stringify(state));
-    }
-
-    function toggleTimer(sub) {
-      if (running[sub]) {
-        clearInterval(running[sub]);
-        running[sub] = null;
-      } else {
-        running[sub] = setInterval(() => {
-          state.sec[sub] = (state.sec[sub] || 0) + 1;
-          save();
-          renderTimers();
-        }, 1000);
-      }
-      renderTimers();
-    }
-
-    function resetTimer(sub) {
-      clearInterval(running[sub]);
-      running[sub] = null;
-      state.sec[sub] = 0;
-      save();
-      renderTimers();
-    }
-
-    function renderTimers() {
-      const el = document.getElementById("timers");
-      el.innerHTML = SUBJECTS.map(sub => `
-        <div class="box">
-          <div><strong>${sub}</strong></div>
-          <div class="timer">${fmt(state.sec[sub] || 0)}</div>
-          <button onclick="toggleTimer('${sub}')">${running[sub] ? "Pause" : "Start"}</button>
-          <button class="secondary" onclick="resetTimer('${sub}')">Reset</button>
+    <!-- HOME -->
+    <section class="view active" id="view-home">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h3>Today's Study Progress</h3>
+          <strong id="homeHoursText">0.0 / 12.0 hrs</strong>
         </div>
-      `).join("");
-    }
-
-    function toggleSlot(i) {
-      state.done[i] = !state.done[i];
-      save();
-      renderChecklist();
-    }
-
-    function resetChecklist() {
-      state.done = {};
-      save();
-      renderChecklist();
-    }
-
-    function renderChecklist() {
-      const el = document.getElementById("checklist");
-      el.innerHTML = TIMETABLE.map((label, i) => `
-        <div class="slot ${state.done[i] ? "done" : ""}">
-          <label style="display:flex;gap:10px;align-items:center;cursor:pointer;width:100%;">
-            <input type="checkbox" ${state.done[i] ? "checked" : ""} onchange="toggleSlot(${i})" />
-            <span>${label}</span>
-          </label>
+        <div class="bar-wrap"><div class="bar-fill" id="homeHoursBar" style="width:0%"></div></div>
+        <div class="row" style="justify-content:space-between;margin-top:8px;">
+          <span class="muted" id="homeChecklistText">Checklist: 0 / 15</span>
+          <span class="muted" id="homeRevText">Revisions due: 0</span>
         </div>
-      `).join("");
-    }
+      </div>
+      <div class="grid-4" id="homeTimers"></div>
+    </section>
 
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "ssc-rrb-backup.json";
-      a.click();
-    }
+    <!-- TIMETABLE -->
+    <section class="view" id="view-timetable">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2>12-Hour SSC + RRB Timetable Checklist</h2>
+          <div class="row">
+            <span class="pill" id="ttCount">0 / 15</span>
+            <button class="sec" onclick="resetChecklist()">Reset Day</button>
+          </div>
+        </div>
+        <div class="bar-wrap"><div class="bar-fill" id="ttBar" style="width:0%"></div></div>
+        <div id="checklistList"></div>
+      </div>
+    </section>
 
+    <!-- LOG & TIMERS -->
+    <section class="view" id="view-log">
+      <div class="grid-4" id="logTimers"></div>
+      <div class="card">
+        <h3>Log Study Session</h3>
+        <div class="grid-2">
+          <select id="logSubject">
+            <option>Maths</option>
+            <option>English</option>
+            <option>Reasoning</option>
+            <option>GK/GS</option>
+          </select>
+          <input id="logTopic" placeholder="Topic (e.g., Geometry - Circles)" />
+          <input id="logHours" type="number" step="0.25" min="0.25" placeholder="Hours (e.g., 1.5)" />
+          <input id="logDate" type="date" />
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button onclick="addStudyLog()">Save Log + Auto 1-4-7</button>
+          <button class="sec" onclick="syncCloud('push')">Sync to Cloud</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Study Records</h3>
+        <table><thead><tr><th>Date</th><th>Subject</th><th>Topic</th><th>Hrs</th></tr></thead><tbody id="logTable"></tbody></table>
+      </div>
+    </section>
+
+    <!-- REVISION -->
+    <section class="view" id="view-revision">
+      <div class="card">
+        <h2>Automatic 1-4-7 Revision Queue</h2>
+        <div id="revisionList"></div>
+      </div>
+    </section>
+
+    <!-- MOCKS & SUNDAY -->
+    <section class="view" id="view-tests">
+      <div class="card">
+        <h2>Mock Test Tracker</h2>
+        <div class="grid-2">
+          <input id="mockName" placeholder="Test Name (e.g., SSC CGL Tier 1 #4)" />
+          <input id="mockScore" type="number" step="0.5" placeholder="Score (e.g., 142)" />
+          <input id="mockMax" type="number" placeholder="Max Marks (e.g., 200)" />
+          <button onclick="addMock()">Add Mock Score</button>
+        </div>
+        <table style="margin-top:12px;"><thead><tr><th>Test</th><th>Score</th><th>%</th></tr></thead><tbody id="mockTable"></tbody></table>
+      </div>
+      <div class="card">
+        <h3>Sunday Test Planner</h3>
+        <div class="row">
+          <input id="sundayInput" placeholder="Plan Sunday full mock & analysis..." style="flex:1;" />
+          <button onclick="addSunday()">Add</button>
+        </div>
+        <div id="sundayList" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="view" id="view-analytics">
+      <div class="card">
+        <h2>Subject-Wise Study Hours</h2>
+        <canvas id="subjectChart" height="120"></canvas>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="view-settings">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Cloud Account & Sync</h2>
+          <p class="muted" id="authStatus">Not signed in (Local save active)</p>
+          <textarea id="fbConfigInput"></textarea>
+          <div class="row" style="margin-top:10px;">
+            <button onclick="initFirebase()">Connect Firebase</button>
+            <button onclick="googleSignIn()">Sign in with Google</button>
+            <button class="sec" onclick="syncCloud('push')">Sync now</button>
+            <button class="danger" onclick="googleSignOut()">Sign out</button>
+          </div>
+          <div class="muted" id="cloudStatus" style="margin-top:8px;">Ready</div>
+        </div>
+        <div class="card">
+          <h2>History & Backup</h2>
+          <p class="muted">Export JSON regularly or restore from a previous backup.</p>
+          <div class="row">
+            <button onclick="exportJSON()">Download JSON backup</button>
+            <label class="pill" style="cursor:pointer;">Import JSON <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" /></label>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const SUBJECTS = ["Maths", "English", "Reasoning", "GK/GS"];
+  const TIMETABLE = [
+    ["6:30-7:00 AM", "Bath + Fresh Up", 0],
+    ["7:00-9:00 AM", "Maths Concept", 2],
+    ["9:00-9:30 AM", "Breakfast", 0],
+    ["9:30-11:00 AM", "Maths Timed PYQ", 1.5],
+    ["11:00-11:15 AM", "Break", 0],
+    ["11:15 AM-12:45 PM", "Reasoning", 1.5],
+    ["12:45-1:30 PM", "Lunch + Rest", 0],
+    ["1:30-3:30 PM", "English", 2],
+    ["3:30-5:30 PM", "GK", 2],
+    ["5:30-6:00 PM", "Evening Walking", 0],
+    ["6:00-7:30 PM", "Maths Speed + PYQ", 1.5],
+    ["7:30-8:00 PM", "Dinner", 0],
+    ["8:00-9:00 PM", "Daily Test - Special", 1],
+    ["9:00-9:30 PM", "Analysis + Error Notebook", 0.5],
+    ["10:00 PM", "Sleep", 0]
+  ];
+
+  window.defaultState = () => ({
+    mode: 12,
+    sec: { Maths: 0, English: 0, Reasoning: 0, "GK/GS": 0 },
+    done: {},
+    logs: [],
+    revisions: [],
+    mocks: [],
+    sunday: [],
+    updatedAt: Date.now()
+  });
+
+  window.appState = { ...window.defaultState(), ...(JSON.parse(localStorage.getItem("ssc_rrb_v2") || "null") || {}) };
+  const timers = {};
+  let chartInstance = null;
+
+  function toast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(window._tt);
+    window._tt = setTimeout(() => t.classList.remove("show"), 2400);
+  }
+
+  window.saveLocal = function (sync = true) {
+    localStorage.setItem("ssc_rrb_v2", JSON.stringify(window.appState));
+    if (sync && window.syncCloud) window.syncCloud("push").catch(() => {});
+  };
+
+  function fmt(s) {
+    const h = String(Math.floor(s / 3600)).padStart(2, "0");
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    const sec = String(s % 60).padStart(2, "0");
+    return `${h}:${m}:${sec}`;
+  }
+
+  function setMode(val) {
+    window.appState.mode = Number(val);
+    window.saveLocal(true);
+    window.renderAll();
+  }
+
+  function toggleTimer(sub) {
+    if (timers[sub]) {
+      clearInterval(timers[sub]);
+      timers[sub] = null;
+    } else {
+      timers[sub] = setInterval(() => {
+        window.appState.sec[sub] = (window.appState.sec[sub] || 0) + 1;
+        localStorage.setItem("ssc_rrb_v2", JSON.stringify(window.appState));
+        renderTimers();
+      }, 1000);
+    }
     renderTimers();
-    renderChecklist();
-  </script>
-</body>
-</html>
+  }
+
+  function resetTimer(sub) {
+    clearInterval(timers[sub]);
+    timers[sub] = null;
+    window.appState.sec[sub] = 0;
+    window.saveLocal(true);
+    renderTimers();
+  }
+
+  function useTimerInLog(sub) {
+    const hrs = Math.max(0.25, Number(((window.appState.sec[sub] || 0) / 3600).toFixed(2)));
+    document.getElementById("logSubject").value = sub;
+    document.getElementById("logHours").value = hrs;
+    switchTab("log");
+    toast(`${sub} timer (${hrs}h) filled`);
+  }
+
+  function renderTimers() {
+    const html = SUBJECTS.map(sub => `
+      <div class="card" style="margin:0;">
+        <strong>${sub}</strong>
+        <div class="timer-val">${fmt(window.appState.sec[sub] || 0)}</div>
+        <div class="row">
+          <button onclick="toggleTimer('${sub}')">${timers[sub] ? "Pause" : "Start"}</button>
+          <button class="sec" onclick="resetTimer('${sub}')">Reset</button>
+          <button class="sec" onclick="useTimerInLog('${sub}')">Log</button>
+        </div>
+      </div>
+    `).join("");
+    document.getElementById("homeTimers").innerHTML = html;
+    document.getElementById("logTimers").innerHTML = html;
+  }
+
+  function toggleSlot(i) {
+    window.appState.done[i] = !window.appState.done[i];
+    window.saveLocal(true);
+    window.renderAll();
+  }
+
+  function resetChecklist() {
+    window.appState.done = {};
+    window.saveLocal(true);
+    window.renderAll();
+  }
+
+  function addStudyLog() {
+    const subject = document.getElementById("logSubject").value;
+    const topic = (document.getElementById("logTopic").value || "Practice").trim();
+    const hours = parseFloat(document.getElementById("logHours").value) || 0;
+    const date = document.getElementById("logDate").value || new Date().toISOString().slice(0, 10);
+    if (hours <= 0) return toast("Enter hours");
+    window.appState.logs.unshift({ date, subject, topic, hours });
+    const base = new Date(date);
+    [1, 4, 7].forEach(d => {
+      const due = new Date(base);
+      due.setDate(due.getDate() + d);
+      window.appState.revisions.push({ id: Date.now() + Math.random(), subject, topic, day: d, due: due.toISOString().slice(0, 10), done: false });
+    });
+    document.getElementById("logTopic").value = "";
+    window.saveLocal(true);
+    window.renderAll();
+    toast("Logged + 1-4-7 scheduled");
+  }
+
+  function toggleRev(id) {
+    const r = window.appState.revisions.find(x => x.id === id);
+    if (r) r.done = !r.done;
+    window.saveLocal(true);
+    window.renderAll();
+  }
+
+  function addMock() {
+    const name = (document.getElementById("mockName").value || "Mock").trim();
+    const score = parseFloat(document.getElementById("
