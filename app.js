@@ -78,13 +78,14 @@ function defaultState() {
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
-    settings: { mode: 12 },
+    settings: { mode: 12, theme: 'navy', examName: 'SSC CGL', examDate: '' },
     checks: {},
     studySessions: [],
     revisions: [],
     mocks: [],
     sundayPlans: [],
     mistakes: [],
+    timers: [],
     legacySyllabus: {},
     legacyImportedAt: null
   };
@@ -102,6 +103,7 @@ function normalizeState(raw) {
     mocks: Array.isArray(raw.mocks) ? raw.mocks : [],
     sundayPlans: Array.isArray(raw.sundayPlans) ? raw.sundayPlans : [],
     mistakes: Array.isArray(raw.mistakes) ? raw.mistakes : [],
+    timers: Array.isArray(raw.timers) ? raw.timers : [],
     legacySyllabus: raw.legacySyllabus && typeof raw.legacySyllabus === 'object' ? raw.legacySyllabus : {},
     legacyImportedAt: raw.legacyImportedAt || null
   };
@@ -113,6 +115,8 @@ function loadLocal() {
 
 let state = loadLocal();
 let selectedDate = localISO();
+let historyDate = localISO();
+let calendarCursor = localISO().slice(0, 7);
 let cloud = { ready: false, user: null, saveTimer: null, saveDoc: null };
 
 function saveState(message) {
@@ -326,6 +330,34 @@ function renderDashboard() {
   const latest = [...state.mocks].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3);
   $('dashMocks').innerHTML = latest.length ? latest.map(mockItem).join('')
     : '<div class="empty">Mock score innum add pannala.</div>';
+  renderDashboardExtras();
+}
+
+function timerElapsedMs(timer) {
+  return (Number(timer.accumulatedMs) || 0) + (timer.running && timer.startedAt ? Math.max(0, Date.now() - timer.startedAt) : 0);
+}
+function fmtClock(ms) {
+  const totalSeconds = Math.floor(ms / 1000);
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const sec = totalSeconds % 60;
+  return [h, m, sec].map((n) => String(n).padStart(2, '0')).join(':');
+}
+function renderDashboardExtras() {
+  const running = state.timers.filter((t) => t.running);
+  $('dashTimers').innerHTML = running.length ? running.map((t) => `
+    <div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.topic)}</h4>
+    <p>${esc(t.subject)} • Running in background</p></div>
+    <strong class="timer-clock" data-timer-clock="${t.id}" style="font-size:24px">${fmtClock(timerElapsedMs(t))}</strong></div>`).join('')
+    : '<div class="empty">Running timer illa. Study Timer tab-la topic timer start pannunga.</div>';
+  const examDate = state.settings.examDate;
+  if (!examDate) {
+    $('examCountdown').innerHTML = '<div class="empty">Settings-la exam date set panna countdown inga varum.</div>';
+  } else {
+    const days = Math.round((parseISO(examDate) - parseISO(localISO())) / 86400000);
+    $('examCountdown').innerHTML = `<div class="countdown-value">${days >= 0 ? days : 0} days</div>
+      <p class="muted">${esc(state.settings.examName || 'Exam')} • ${prettyDate(examDate)}${days < 0 ? ' • Date mudinjiduchu, pudhu date set pannunga' : ''}</p>`;
+  }
 }
 
 function revisionItem(rev) {
@@ -532,22 +564,128 @@ function renderAnalytics() {
 
 function renderSunday() {
   const plans = [...state.sundayPlans].sort((a, b) => a.date.localeCompare(b.date));
-  $('sundayList').innerHTML = plans.length ? plans.map((p) => `
+  $('sundayList').innerHTML = plans.length ? plans.map((p) => {
+    const scores = p.subjectScores || {};
+    const hasScores = ['Maths', 'English', 'GK', 'Reasoning'].some((subject) => scores[subject] !== '' && scores[subject] != null);
+    const total = hasScores
+      ? ['Maths', 'English', 'GK', 'Reasoning'].reduce((sum, subject) => sum + (Number(scores[subject]) || 0), 0)
+      : p.targetScore;
+    const scoreBars = hasScores ? ['Maths', 'English', 'GK', 'Reasoning'].map((subject) => `
+      <div class="subject-score"><div class="subject-score-head"><span><span class="dot" style="background:${SUBJECT_COLORS[subject]}"></span>${subject}</span><strong>${Number(scores[subject]) || 0}/50</strong></div>
+      <div class="mini-progress"><div style="width:${Math.min(100, pct(Number(scores[subject]) || 0, 50))}%;background:${SUBJECT_COLORS[subject]}"></div></div></div>`).join('') : '';
+    return `
     <div class="item ${p.done ? 'done' : ''}">
-      <div>
+      <div style="flex:1">
         <h4>${prettyDate(p.date)}</h4>
         <p><strong>Full mock:</strong> ${esc(p.fullMock || '—')}</p>
         <p><strong>Sectionals:</strong> ${esc(p.sectionals || '—')}</p>
         <p><strong>Revision:</strong> ${esc(p.revisionTopics || '—')}</p>
+        ${scoreBars}
         ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
       </div>
       <div class="item-actions">
-        <span class="pill">Target ${esc(p.targetScore || '—')}/${esc(p.totalMarks || '—')}</span>
+        <span class="pill">${hasScores ? 'Score' : 'Target'} ${esc(total ?? '—')}/${esc(p.totalMarks || 200)}</span>
         <button class="icon-btn" data-sunday-done="${p.id}" type="button">${p.done ? 'Undo' : 'Done ✓'}</button>
         <button class="icon-btn" data-delete-sunday="${p.id}" type="button">Delete</button>
       </div>
-    </div>`).join('')
+    </div>`;
+  }).join('')
     : '<div class="empty">Sunday plan create pannunga.</div>';
+}
+
+
+function renderTimers() {
+  const running = state.timers.filter((t) => t.running).length;
+  $('timerSummary').textContent = `${state.timers.length} timers • ${running} running`;
+  $('timerNetStatus').textContent = navigator.onLine ? 'Online • Offline-layum timer continue aagum' : 'Offline • Timer continue aagudhu ✓';
+  $('timerNetStatus').className = `pill ${navigator.onLine ? 'good' : 'bad'}`;
+  $('timerList').innerHTML = state.timers.length ? state.timers.map((t) => `
+    <div class="item timer-card ${t.running ? 'running' : ''}">
+      <div style="flex:1">
+        <h4><span class="dot" style="background:${SUBJECT_COLORS[t.subject]}"></span>${esc(t.topic)}</h4>
+        <p>${esc(t.subject)} • ${t.running ? 'Running — app close pannalum continue aagum' : 'Paused'}${t.notes ? ` • ${esc(t.notes)}` : ''}</p>
+        <div class="timer-clock" data-timer-clock="${t.id}">${fmtClock(timerElapsedMs(t))}</div>
+        <div class="timer-inputs">
+          <label>Questions<input type="number" min="0" step="1" value="${t.questions || 0}" data-timer-questions="${t.id}"></label>
+          <label>Correct<input type="number" min="0" step="1" value="${t.correct || 0}" data-timer-correct="${t.id}"></label>
+        </div>
+      </div>
+      <div class="item-actions">
+        ${t.running
+          ? `<button class="icon-btn" data-timer-pause="${t.id}" type="button">Pause</button>`
+          : `<button class="icon-btn" data-timer-start="${t.id}" type="button">Start</button>`}
+        <button class="icon-btn" data-timer-save="${t.id}" type="button">Stop &amp; Save</button>
+        <button class="icon-btn" data-timer-reset="${t.id}" type="button">Reset</button>
+        <button class="icon-btn" data-timer-delete="${t.id}" type="button">Delete</button>
+      </div>
+    </div>`).join('')
+    : '<div class="empty">Topic timer create pannunga. Ovvoru topic-kum separate-a time track pannalam.</div>';
+}
+
+function renderMistakes() {
+  const query = ($('mistakeSearch').value || '').toLowerCase();
+  const subject = $('mistakeFilter').value;
+  const all = [...state.mistakes].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const filtered = all.filter((m) => (!subject || m.subject === subject)
+    && (!query || `${m.topic} ${m.text} ${m.lesson} ${m.type}`.toLowerCase().includes(query)));
+  const pending = all.filter((m) => !m.revised).length;
+  $('mistakeSummary').textContent = `${all.length} mistakes • ${pending} revise pannanum`;
+  $('mistakeList').innerHTML = filtered.length ? filtered.map((m) => `
+    <div class="item ${m.revised ? 'done' : ''}">
+      <div>
+        <h4><span class="dot" style="background:${SUBJECT_COLORS[m.subject] || '#fff'}"></span>${esc(m.topic)}</h4>
+        <p>${esc(m.subject)} • ${m.date ? prettyDate(m.date) : ''} • ${esc(m.type || 'Mistake')}</p>
+        <p><strong>Mistake:</strong> ${esc(m.text || '')}</p>
+        ${m.lesson ? `<p><strong>Correct method:</strong> ${esc(m.lesson)}</p>` : ''}
+      </div>
+      <div class="item-actions">
+        <button class="icon-btn" data-mistake-revised="${m.id}" type="button">${m.revised ? 'Undo' : 'Revised ✓'}</button>
+        <button class="icon-btn" data-delete-mistake="${m.id}" type="button">Delete</button>
+      </div>
+    </div>`).join('')
+    : '<div class="empty">Mistake record illa. Mock analysis-la kandupidicha mistakes inga save pannunga.</div>';
+}
+
+function renderHistory() {
+  const [year, month] = calendarCursor.split('-').map(Number);
+  const first = new Date(year, month - 1, 1, 12);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const mondayOffset = (first.getDay() + 6) % 7;
+  $('calendarTitle').textContent = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  let cells = '';
+  for (let i = 0; i < mondayOffset; i += 1) cells += '<span class="calendar-day empty-day"></span>';
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    const mins = minutesOn(iso);
+    const level = mins >= 600 ? 4 : mins >= 420 ? 3 : mins >= 180 ? 2 : mins > 0 ? 1 : 0;
+    cells += `<button class="calendar-day level-${level} ${iso === localISO() ? 'today' : ''} ${iso === historyDate ? 'selected' : ''}" data-history-date="${iso}" type="button">
+      <span class="day-num">${day}</span><span class="day-hours">${mins ? fmtMins(mins) : ''}</span></button>`;
+  }
+  $('calendarGrid').innerHTML = cells;
+  const sessions = sessionsOn(historyDate);
+  const mocks = state.mocks.filter((m) => m.date === historyDate);
+  const mistakes = state.mistakes.filter((m) => m.date === historyDate);
+  $('historyTitle').textContent = prettyDate(historyDate);
+  $('historySummary').textContent = `${fmtMins(minutesOn(historyDate))} • ${sessions.length} sessions • ${mocks.length} mocks`;
+  const rows = [
+    ...sessions.map((x) => `<div class="item"><div><h4><span class="dot" style="background:${SUBJECT_COLORS[x.subject]}"></span>${esc(x.topic)}</h4><p>${esc(x.subject)} • ${fmtMins(x.minutes)}${x.questions ? ` • ${x.correct}/${x.questions} correct` : ''}</p>${x.notes ? `<p>${esc(x.notes)}</p>` : ''}</div></div>`),
+    ...mocks.map((m) => mockItem(m)),
+    ...mistakes.map((m) => `<div class="item"><div><h4>Mistake: ${esc(m.topic)}</h4><p>${esc(m.subject)} • ${esc(m.text || '')}</p></div></div>`)
+  ];
+  $('historyList').innerHTML = rows.length ? rows.join('') : '<div class="empty">Indha date-la study history illa.</div>';
+}
+
+function applyTheme() {
+  const theme = state.settings.theme || 'navy';
+  document.documentElement.dataset.theme = theme;
+  document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.themeChoice === theme);
+  });
+  const examForm = $('examForm');
+  if (examForm) {
+    examForm.examName.value = state.settings.examName || '';
+    examForm.examDate.value = state.settings.examDate || '';
+  }
 }
 
 function renderAll() {
@@ -557,6 +695,10 @@ function renderAll() {
   renderMocks();
   renderAnalytics();
   renderSunday();
+  renderTimers();
+  renderMistakes();
+  renderHistory();
+  applyTheme();
 }
 
 function addRevision(subject, topic, learnedDate, notes = '') {
@@ -590,6 +732,82 @@ function bindEvents() {
       selectedDate = openDay.dataset.openDay;
       $('recordDate').value = selectedDate;
       renderAll();
+    }
+
+    const quickTimer = event.target.closest('[data-quick-timer]');
+    if (quickTimer) {
+      const subject = quickTimer.dataset.quickTimer;
+      state.timers.unshift({
+        id: uid(), subject, topic: `${subject} Study`, accumulatedMs: 0,
+        startedAt: Date.now(), running: true, questions: 0, correct: 0,
+        notes: '', createRevision: true, createdAt: new Date().toISOString()
+      });
+      saveState(`${subject} timer started ✓`);
+    }
+    const timerStart = event.target.closest('[data-timer-start]');
+    if (timerStart) {
+      const timer = state.timers.find((t) => t.id === timerStart.dataset.timerStart);
+      if (timer) { timer.running = true; timer.startedAt = Date.now(); saveState('Timer started ✓'); }
+    }
+    const timerPause = event.target.closest('[data-timer-pause]');
+    if (timerPause) {
+      const timer = state.timers.find((t) => t.id === timerPause.dataset.timerPause);
+      if (timer) {
+        timer.accumulatedMs = timerElapsedMs(timer);
+        timer.running = false; timer.startedAt = null;
+        saveState('Timer paused');
+      }
+    }
+    const timerReset = event.target.closest('[data-timer-reset]');
+    if (timerReset && confirm('Timer time reset pannalama?')) {
+      const timer = state.timers.find((t) => t.id === timerReset.dataset.timerReset);
+      if (timer) { timer.accumulatedMs = 0; timer.startedAt = timer.running ? Date.now() : null; saveState('Timer reset'); }
+    }
+    const timerDelete = event.target.closest('[data-timer-delete]');
+    if (timerDelete && confirm('Indha timer delete pannalama? Save panna time study record-la add aagadhu.')) {
+      state.timers = state.timers.filter((t) => t.id !== timerDelete.dataset.timerDelete);
+      saveState('Timer deleted');
+    }
+    const timerSave = event.target.closest('[data-timer-save]');
+    if (timerSave) {
+      const timer = state.timers.find((t) => t.id === timerSave.dataset.timerSave);
+      if (timer) {
+        const qInput = document.querySelector(`[data-timer-questions="${timer.id}"]`);
+        const cInput = document.querySelector(`[data-timer-correct="${timer.id}"]`);
+        const questions = Number(qInput?.value) || 0;
+        const correct = Number(cInput?.value) || 0;
+        if (correct > questions) { toast('Correct questions, total questions vida adhigama iruka mudiyadhu'); return; }
+        const minutes = Math.max(1, Math.round(timerElapsedMs(timer) / 60000));
+        state.studySessions.push({
+          id: uid(), date: localISO(), subject: timer.subject, topic: timer.topic,
+          minutes, questions, correct, notes: timer.notes || 'Study timer',
+          createdAt: new Date().toISOString()
+        });
+        let revisionMsg = '';
+        if (timer.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(timer.subject)) {
+          revisionMsg = addRevision(timer.subject, timer.topic, localISO(), timer.notes || '') ? ' • 1-4-7 revision created' : '';
+        }
+        state.timers = state.timers.filter((t) => t.id !== timer.id);
+        selectedDate = localISO(); historyDate = localISO();
+        saveState(`${fmtMins(minutes)} study time saved ✓${revisionMsg}`);
+      }
+    }
+    const mistakeRevised = event.target.closest('[data-mistake-revised]');
+    if (mistakeRevised) {
+      const mistake = state.mistakes.find((m) => m.id === mistakeRevised.dataset.mistakeRevised);
+      if (mistake) { mistake.revised = !mistake.revised; saveState(mistake.revised ? 'Mistake revised ✓' : 'Mistake reopened'); }
+    }
+    const deleteMistake = event.target.closest('[data-delete-mistake]');
+    if (deleteMistake && confirm('Indha mistake record delete pannalama?')) {
+      state.mistakes = state.mistakes.filter((m) => m.id !== deleteMistake.dataset.deleteMistake);
+      saveState('Mistake deleted');
+    }
+    const historyDay = event.target.closest('[data-history-date]');
+    if (historyDay) { historyDate = historyDay.dataset.historyDate; renderHistory(); }
+    const themeChoice = event.target.closest('[data-theme-choice]');
+    if (themeChoice) {
+      state.settings.theme = themeChoice.dataset.themeChoice;
+      saveState('Theme changed ✓');
     }
 
     const delStudy = event.target.closest('[data-delete-study]');
@@ -720,16 +938,85 @@ function bindEvents() {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target));
     const existing = state.sundayPlans.find((p) => p.date === data.date);
+    const subjectScores = {
+      Maths: data.scoreMaths, English: data.scoreEnglish,
+      GK: data.scoreGK, Reasoning: data.scoreReasoning
+    };
+    const hasScores = Object.values(subjectScores).some((v) => v !== '');
+    const scoreTotal = Object.values(subjectScores).reduce((sum, v) => sum + (Number(v) || 0), 0);
     const plan = {
       id: existing?.id || uid(), date: data.date, fullMock: data.fullMock.trim(),
       sectionals: data.sectionals.trim(), revisionTopics: data.revisionTopics.trim(),
-      targetScore: data.targetScore, totalMarks: data.totalMarks, notes: data.notes.trim(),
-      done: existing?.done || false
+      targetScore: data.targetScore, totalMarks: hasScores ? 200 : data.totalMarks,
+      subjectScores, scoreTotal: hasScores ? scoreTotal : '',
+      notes: data.notes.trim(), done: hasScores || existing?.done || false
     };
     state.sundayPlans = existing
       ? state.sundayPlans.map((p) => (p.id === existing.id ? plan : p))
       : [...state.sundayPlans, plan];
     saveState(existing ? 'Sunday plan updated ✓' : 'Sunday plan saved ✓');
+  });
+
+  $('timerForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    state.timers.unshift({
+      id: uid(), subject: data.subject, topic: data.topic.trim(),
+      accumulatedMs: 0, startedAt: data.startNow ? Date.now() : null,
+      running: Boolean(data.startNow), questions: 0, correct: 0,
+      notes: data.notes.trim(), createRevision: Boolean(data.createRevision),
+      createdAt: new Date().toISOString()
+    });
+    event.target.reset();
+    event.target.startNow.checked = true;
+    event.target.createRevision.checked = true;
+    saveState(data.startNow ? 'Topic timer started ✓' : 'Topic timer created');
+  });
+
+  $('mistakeForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    state.mistakes.unshift({
+      id: uid(), date: data.date, subject: data.subject, type: data.type,
+      topic: data.topic.trim(), text: data.text.trim(), lesson: data.lesson.trim(),
+      revised: false, createdAt: new Date().toISOString()
+    });
+    event.target.reset();
+    event.target.date.value = localISO();
+    saveState('Mistake saved in notebook ✓');
+  });
+  $('mistakeSearch').addEventListener('input', renderMistakes);
+  $('mistakeFilter').addEventListener('change', renderMistakes);
+
+  $('examForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.target));
+    state.settings.examName = data.examName.trim() || 'Exam';
+    state.settings.examDate = data.examDate;
+    saveState('Exam countdown saved ✓');
+  });
+
+  const updateSundayTotal = () => {
+    const form = $('sundayForm');
+    const total = ['scoreMaths', 'scoreEnglish', 'scoreGK', 'scoreReasoning']
+      .reduce((sum, name) => sum + (Number(form[name].value) || 0), 0);
+    $('sundayScoreTotal').textContent = `Total: ${total} / 200`;
+  };
+  ['scoreMaths', 'scoreEnglish', 'scoreGK', 'scoreReasoning'].forEach((name) => {
+    document.querySelector(`#sundayForm [name="${name}"]`).addEventListener('input', updateSundayTotal);
+  });
+
+  $('prevMonth').addEventListener('click', () => {
+    const [y, m] = calendarCursor.split('-').map(Number);
+    const d = new Date(y, m - 2, 1, 12);
+    calendarCursor = localISO(d).slice(0, 7);
+    renderHistory();
+  });
+  $('nextMonth').addEventListener('click', () => {
+    const [y, m] = calendarCursor.split('-').map(Number);
+    const d = new Date(y, m, 1, 12);
+    calendarCursor = localISO(d).slice(0, 7);
+    renderHistory();
   });
 
   $('exportBtn').addEventListener('click', () => {
@@ -892,11 +1179,21 @@ function init() {
   document.querySelector('#revisionForm [name="learnedDate"]').value = today;
   document.querySelector('#mockForm [name="date"]').value = today;
   document.querySelector('#sundayForm [name="date"]').value = nextSundayISO();
+  document.querySelector('#mistakeForm [name="date"]').value = today;
   migrateLegacyLocal();
   const savedConfig = localStorage.getItem(EXISTING_FIREBASE_KEY) || localStorage.getItem(FIREBASE_OVERRIDE_KEY);
   if (savedConfig) $('firebaseConfigText').value = savedConfig;
   bindEvents();
   renderAll();
+  setInterval(() => {
+    document.querySelectorAll('[data-timer-clock]').forEach((el) => {
+      const timer = state.timers.find((t) => t.id === el.dataset.timerClock);
+      if (timer) el.textContent = fmtClock(timerElapsedMs(timer));
+    });
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+  window.addEventListener('online', renderTimers);
+  window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

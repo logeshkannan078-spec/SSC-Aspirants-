@@ -11,7 +11,11 @@ SSC + RRB study tracker web app for GitHub Pages.
 - Automatic Day 1-4-7 revision planning
 - Mock test score tracking with weak topics
 - Advanced analytics: subject hours, daily hours, accuracy, streak, consistency, mock trend
-- Sunday test planner
+- Sunday test planner with subject-wise scores out of 50 each
+- Topic-wise study timers that keep elapsed time across background, offline and app-close periods using saved timestamps
+- Mistake notebook with search, subject filter and revised status
+- Study history calendar with daily-hour intensity
+- Four colour themes and an exam countdown
 - JSON backup and restore
 - Firebase Google login and Firestore cloud saving
 - Installable PWA with offline app shell

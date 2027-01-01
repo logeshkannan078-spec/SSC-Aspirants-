@@ -29,10 +29,13 @@
   <nav class="tabs" aria-label="Main sections">
     <button class="tab active" data-tab="dashboard" type="button">Dashboard</button>
     <button class="tab" data-tab="study" type="button">Study</button>
+    <button class="tab" data-tab="timer" type="button">Study Timer</button>
     <button class="tab" data-tab="revision" type="button">Revision <span id="dueBadge" class="badge hidden">0</span></button>
     <button class="tab" data-tab="mocks" type="button">Mocks</button>
+    <button class="tab" data-tab="mistakes" type="button">Mistakes</button>
     <button class="tab" data-tab="analytics" type="button">Analytics</button>
     <button class="tab" data-tab="sunday" type="button">Sunday Test</button>
+    <button class="tab" data-tab="history" type="button">History</button>
     <button class="tab" data-tab="settings" type="button">Settings</button>
   </nav>
 
@@ -61,6 +64,10 @@
       </div>
 
       <div id="subjectTargets" class="grid targets"></div>
+      <div class="grid two dashboard-extras">
+        <article class="card"><div class="card-head"><h3>Running study timers</h3><button class="linkbtn" data-goto="timer" type="button">Open timer</button></div><div id="dashTimers" class="list"></div></article>
+        <article class="card"><div class="card-head"><h3>Exam countdown</h3><button class="linkbtn" data-goto="settings" type="button">Set exam</button></div><div id="examCountdown"></div></article>
+      </div>
 
       <div class="grid two">
         <article class="card">
@@ -127,6 +134,46 @@
           <div id="studyList" class="list"></div>
           <h4 class="subhead">Recent days</h4>
           <div id="recentDays" class="list"></div>
+        </article>
+      </div>
+    </section>
+
+
+    <!-- TIMER -->
+    <section id="tab-timer" class="panel">
+      <article class="card timer-hero">
+        <div>
+          <h3>Topic-wise study timer</h3>
+          <p class="muted">Ovvoru topic-kum separate timer. Start pannitu app close pannalum, phone background-la irundhalum, offline-la irundhalum time continue aagum. Marupadiyum open panna correct elapsed time kaatum.</p>
+          <p id="timerNetStatus" class="pill good">Offline-ready</p>
+        </div>
+        <div class="quick-timers">
+          <button class="btn ghost" data-quick-timer="Maths" type="button">+ Maths timer</button>
+          <button class="btn ghost" data-quick-timer="English" type="button">+ English timer</button>
+          <button class="btn ghost" data-quick-timer="GK" type="button">+ GK timer</button>
+          <button class="btn ghost" data-quick-timer="Reasoning" type="button">+ Reasoning timer</button>
+        </div>
+      </article>
+      <div class="grid two">
+        <article class="card">
+          <h3>Create topic timer</h3>
+          <form id="timerForm" class="form">
+            <label>Subject
+              <select name="subject" required>
+                <option>Maths</option><option>English</option><option>GK</option>
+                <option>Reasoning</option><option>Test</option><option>Analysis</option>
+              </select>
+            </label>
+            <label>Topic <input name="topic" list="topicHints" placeholder="Eg: Percentage PYQ" required></label>
+            <label>Notes <input name="notes" placeholder="Optional"></label>
+            <label class="checkline"><input name="startNow" type="checkbox" checked> Create pannadhum timer start pannu</label>
+            <label class="checkline"><input name="createRevision" type="checkbox" checked> Save pannum podhu 1-4-7 revision create pannu</label>
+            <button class="btn gold" type="submit">Create timer</button>
+          </form>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>Your timers</h3><span id="timerSummary" class="pill"></span></div>
+          <div id="timerList" class="list"></div>
         </article>
       </div>
     </section>
@@ -198,6 +245,39 @@
       </div>
     </section>
 
+
+    <!-- MISTAKES -->
+    <section id="tab-mistakes" class="panel">
+      <div class="grid two">
+        <article class="card">
+          <h3>Mistake notebook</h3>
+          <form id="mistakeForm" class="form">
+            <label>Date <input name="date" type="date" required></label>
+            <div class="form-row">
+              <label>Subject
+                <select name="subject" required><option>Maths</option><option>English</option><option>GK</option><option>Reasoning</option></select>
+              </label>
+              <label>Mistake type
+                <select name="type"><option>Concept gap</option><option>Silly mistake</option><option>Calculation</option><option>Time pressure</option><option>Forgot formula</option><option>Reading mistake</option><option>Guess</option></select>
+              </label>
+            </div>
+            <label>Topic <input name="topic" list="topicHints" placeholder="Eg: Profit and Loss" required></label>
+            <label>Enna mistake panninen? <textarea name="text" rows="3" required placeholder="Question / mistake summary"></textarea></label>
+            <label>Correct method / lesson <textarea name="lesson" rows="3" placeholder="Next time epdi solve pannanum?"></textarea></label>
+            <button class="btn gold" type="submit">Save mistake</button>
+          </form>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3>Saved mistakes</h3><span id="mistakeSummary" class="pill"></span></div>
+          <div class="form-row">
+            <label class="label">Search<input id="mistakeSearch" type="search" placeholder="Topic / mistake search"></label>
+            <label class="label">Subject<select id="mistakeFilter"><option value="">All subjects</option><option>Maths</option><option>English</option><option>GK</option><option>Reasoning</option></select></label>
+          </div>
+          <div id="mistakeList" class="list"></div>
+        </article>
+      </div>
+    </section>
+
     <!-- ANALYTICS -->
     <section id="tab-analytics" class="panel">
       <div id="analyticsCards" class="grid stats"></div>
@@ -238,8 +318,17 @@
               <label>Target score <input name="targetScore" type="number" step="0.25"></label>
               <label>Total marks <input name="totalMarks" type="number" step="1" value="200"></label>
             </div>
+            <h4 class="subhead">Subject-wise score entry</h4>
+            <p class="muted small">Ovvoru subject-um 50 marks. Score enter panna total automatic-a calculate aagum.</p>
+            <div class="form-row score-grid">
+              <label>Maths / 50 <input name="scoreMaths" type="number" min="0" max="50" step="0.25"></label>
+              <label>English / 50 <input name="scoreEnglish" type="number" min="0" max="50" step="0.25"></label>
+              <label>GK / 50 <input name="scoreGK" type="number" min="0" max="50" step="0.25"></label>
+              <label>Reasoning / 50 <input name="scoreReasoning" type="number" min="0" max="50" step="0.25"></label>
+            </div>
+            <p class="pill" id="sundayScoreTotal">Total: 0 / 200</p>
             <label>Notes <textarea name="notes" rows="2"></textarea></label>
-            <button class="btn gold" type="submit">Save Sunday plan</button>
+            <button class="btn gold" type="submit">Save Sunday plan &amp; scores</button>
           </form>
         </article>
         <article class="card">
@@ -249,9 +338,48 @@
       </div>
     </section>
 
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="panel">
+      <div class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <button class="icon-btn" id="prevMonth" type="button">←</button>
+            <h3 id="calendarTitle">Study calendar</h3>
+            <button class="icon-btn" id="nextMonth" type="button">→</button>
+          </div>
+          <div class="calendar-week"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+          <p class="muted small">Colour dark aana, andha day adhigam study pannirukinga. Date click panna records theriyum.</p>
+        </article>
+        <article class="card">
+          <div class="card-head"><h3 id="historyTitle">Day history</h3><span id="historySummary" class="pill"></span></div>
+          <div id="historyList" class="list"></div>
+        </article>
+      </div>
+    </section>
+
     <!-- SETTINGS -->
     <section id="tab-settings" class="panel">
       <div class="grid two">
+        <article class="card">
+          <h3>Design &amp; colour</h3>
+          <p class="muted">Ungalukku pudicha theme select pannunga. Choice save aagum.</p>
+          <div class="theme-grid">
+            <button class="theme-choice" data-theme-choice="navy" type="button"><span class="swatch navy"></span>Navy Gold</button>
+            <button class="theme-choice" data-theme-choice="emerald" type="button"><span class="swatch emerald"></span>Emerald</button>
+            <button class="theme-choice" data-theme-choice="violet" type="button"><span class="swatch violet"></span>Violet</button>
+            <button class="theme-choice" data-theme-choice="light" type="button"><span class="swatch light"></span>Light</button>
+          </div>
+          <hr>
+          <h4>Exam countdown</h4>
+          <form id="examForm" class="form">
+            <label>Exam name <input name="examName" placeholder="Eg: SSC CGL"></label>
+            <label>Exam date <input name="examDate" type="date"></label>
+            <button class="btn gold" type="submit">Save exam date</button>
+          </form>
+        </article>
+
         <article class="card">
           <h3>JSON backup &amp; restore</h3>
           <p class="muted">Backup file download panni safe-a vechukonga. Restore panna, pazhaya data replace aagum.</p>
