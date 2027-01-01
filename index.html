@@ -5,10 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1530">
   <title>SSC Daily Track</title>
-  <link rel="manifest" href="manifest.webmanifest?v=7">
+  <link rel="manifest" href="manifest.webmanifest?v=8">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=7">
+  <script>
+    (function(){try{var st=JSON.parse(localStorage.getItem('sscDailyTrack.v1')||'{}');var th=st&&st.settings&&st.settings.theme;if(th&&th!=='navy')document.documentElement.dataset.theme=th;}catch(e){}
+    document.documentElement.classList.add('app-loading');
+    setTimeout(function(){document.documentElement.classList.remove('app-loading')},2500);})();
+  </script>
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -401,7 +406,7 @@
           <label class="label" for="firebaseConfigText">Firebase config JSON</label>
           <textarea id="firebaseConfigText" rows="8" spellcheck="false" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
           <div class="button-row">
-            <button id="saveFirebaseBtn" class="btn gold" type="button">Save config &amp; reload</button>
+            <button id="saveFirebaseBtn" class="btn gold" type="button">Save config</button>
             <button id="clearFirebaseBtn" class="btn ghost" type="button">Clear saved config</button>
           </div>
           <p class="muted small">Firebase Console-la Google sign-in enable panni, GitHub Pages domain-a Authorized domains-la add pannanum. Full steps README-la iruku.</p>
@@ -412,6 +417,6 @@
 
   <footer>Consistency + Conceptual Clarity + Accuracy + Speed = SSC Success</footer>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

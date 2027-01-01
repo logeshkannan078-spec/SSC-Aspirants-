@@ -1075,7 +1075,8 @@ function bindEvents() {
       if (!parsed.apiKey || !parsed.projectId || !parsed.authDomain) throw new Error('Missing fields');
       localStorage.setItem(FIREBASE_OVERRIDE_KEY, JSON.stringify(parsed));
       localStorage.setItem(EXISTING_FIREBASE_KEY, JSON.stringify(parsed));
-      location.reload();
+      toast('Config saved ✓');
+      smoothReload();
     } catch {
       toast('Firebase config JSON correct-a paste pannunga');
     }
@@ -1083,10 +1084,15 @@ function bindEvents() {
   $('clearFirebaseBtn').addEventListener('click', () => {
     localStorage.removeItem(FIREBASE_OVERRIDE_KEY);
     localStorage.removeItem(EXISTING_FIREBASE_KEY);
-    location.reload();
+    toast('Config cleared');
+    smoothReload();
   });
 }
 
+function smoothReload() {
+  document.documentElement.classList.add('app-leaving');
+  setTimeout(() => location.reload(), 380);
+}
 function getFirebaseConfig() {
   for (const key of [EXISTING_FIREBASE_KEY, FIREBASE_OVERRIDE_KEY]) {
     try {
@@ -1204,6 +1210,7 @@ function init() {
   bindEvents();
   restoreTab();
   renderAll();
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('app-loading')));
   window.addEventListener('hashchange', restoreTab);
   setInterval(() => {
     document.querySelectorAll('[data-timer-clock]').forEach((el) => {
@@ -1216,7 +1223,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=7').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=8').catch(() => {});
   }
 }
 

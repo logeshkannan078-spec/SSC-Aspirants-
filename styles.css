@@ -12,8 +12,10 @@ body{
     radial-gradient(900px 500px at 85% -10%,rgba(245,197,66,.18),transparent 60%),
     radial-gradient(800px 500px at -10% 20%,rgba(90,169,255,.16),transparent 60%),
     linear-gradient(180deg,var(--bg2),var(--bg));
-  min-height:100vh;
+  min-height:100vh; opacity:1; transform:none; transition:opacity .35s ease,transform .35s ease;
 }
+html.app-loading body{opacity:0;transform:translateY(6px)}
+html.app-leaving body{opacity:0;transform:translateY(6px);pointer-events:none}
 button,input,select,textarea{font:inherit}
 .topbar{
   position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; gap:16px; align-items:center;
@@ -28,7 +30,10 @@ button,input,select,textarea{font:inherit}
 }
 h1{margin:0;font-size:clamp(20px,3vw,30px);letter-spacing:.2px}
 .brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
-.authbox{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.authbox{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end;min-height:42px}
+#syncStatus{min-width:118px;text-align:center;transition:all .3s ease}
+.panel.active{animation:panelIn .28s ease}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .user-label{color:var(--muted);font-size:13px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabs{
   display:flex;gap:8px;overflow-x:auto;padding:14px clamp(14px,4vw,42px) 4px;scrollbar-width:none;

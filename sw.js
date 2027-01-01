@@ -1,5 +1,5 @@
-const CACHE = 'ssc-daily-track-v7';
-const ASSETS = ['./', './index.html', './styles.css?v=7', './app.js?v=7', './timer.html', './firebase-config.js', './manifest.webmanifest?v=7', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png'];
+const CACHE = 'ssc-daily-track-v8';
+const ASSETS = ['./', './index.html', './styles.css?v=8', './app.js?v=8', './timer.html', './firebase-config.js', './manifest.webmanifest?v=8', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)));
