@@ -999,6 +999,13 @@ function bindEvents() {
 
   $('dashDate').addEventListener('change', (e) => { selectedDate = e.target.value || localISO(); renderAll(); });
   $('recordDate').addEventListener('change', renderStudy);
+  $('importLinkBtn').addEventListener('click', () => {
+    const value = $('importLinkInput').value.trim();
+    if (!value) { toast('Import link paste pannunga'); return; }
+    const ok = importMockData(parseImportText(value), '');
+    if (ok) $('importLinkInput').value = '';
+    else toast('Indha link-la mock score illa. Full import link paste pannunga');
+  });
   $('cancelEditBtn').addEventListener('click', () => {
     editingStudyId = null;
     const form = $('studyForm');
@@ -1326,17 +1333,19 @@ async function initFirebase() {
   }
 }
 
-function importMockFromUrl() {
-  const params = new URLSearchParams(location.search);
-  let raw = params.get('importMock') || params.get('mock') || '';
-  let data = null;
-  if (raw) {
-    try { data = JSON.parse(raw); } catch {
-      try { data = JSON.parse(decodeURIComponent(raw)); } catch { data = null; }
-    }
-  } else if (params.get('mockScore') || params.get('score')) {
-    data = Object.fromEntries(params.entries());
-  }
+function parseImportText(text) {
+  const value = String(text || '').trim();
+  if (!value) return null;
+  try { return JSON.parse(value); } catch {}
+  try {
+    const url = new URL(value);
+    const raw = url.searchParams.get('importMock') || url.searchParams.get('mock') || '';
+    if (raw) { try { return JSON.parse(raw); } catch { return JSON.parse(decodeURIComponent(raw)); } }
+    if (url.searchParams.get('mockScore') || url.searchParams.get('score')) return Object.fromEntries(url.searchParams.entries());
+  } catch {}
+  return null;
+}
+function importMockData(data, sourceUrl) {
   if (!data || typeof data !== 'object') return false;
   const pick = (...keys) => { for (const k of keys) if (data[k] !== undefined && data[k] !== '') return data[k]; return ''; };
   const num = (...keys) => Number(pick(...keys)) || 0;
@@ -1354,7 +1363,7 @@ function importMockFromUrl() {
   const already = dedupeKey
     ? state.mocks.some((m) => m.sourceId === dedupeKey)
     : state.mocks.some((m) => m.name === name && m.date === date && Number(m.score) === score && Number(m.totalMarks) === totalMarks);
-  try { localStorage.setItem('sscDailyTrack.lastImportUrl', location.href); } catch {}
+  try { if (sourceUrl) localStorage.setItem('sscDailyTrack.lastImportUrl', sourceUrl); else localStorage.removeItem('sscDailyTrack.lastImportUrl'); } catch {}
   history.replaceState(null, '', `${location.pathname}#mocks`);
   switchTab('mocks');
   if (already) { toast('Indha mock score already Daily Track-la iruku ✓'); return true; }
@@ -1375,6 +1384,10 @@ function importMockFromUrl() {
   });
   saveState('Mock score Daily Track-la save aayiduchu ✓');
   return true;
+}
+function importMockFromUrl() {
+  if (!location.search.includes('importMock') && !location.search.includes('mockScore')) return false;
+  return importMockData(parseImportText(location.href), location.href);
 }
 
 function init() {
@@ -1406,7 +1419,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=17').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=18').catch(() => {});
   }
 }
 
