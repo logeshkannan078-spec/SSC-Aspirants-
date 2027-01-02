@@ -3,17 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1530">
+  <meta name="theme-color" content="#050505">
   <title>SSC Daily Track</title>
-  <link rel="manifest" href="manifest.webmanifest?v=19">
+  <link rel="manifest" href="manifest.webmanifest?v=20">
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <script>
-    (function(){try{var st=JSON.parse(localStorage.getItem('sscDailyTrack.v1')||'{}');var th=st&&st.settings&&st.settings.theme;if(th&&th!=='navy')document.documentElement.dataset.theme=th;}catch(e){}
+    (function(){try{var st=JSON.parse(localStorage.getItem('sscDailyTrack.v1')||'{}');var th=st&&st.settings&&st.settings.theme;document.documentElement.dataset.theme=(th==='emerald'||th==='light')?th:'midnight';}catch(e){}
     document.documentElement.classList.add('app-loading');
     setTimeout(function(){document.documentElement.classList.remove('app-loading')},2500);})();
   </script>
-  <link rel="stylesheet" href="styles.css?v=19">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
   <div id="loadingOverlay" aria-label="Loading">
@@ -384,7 +387,7 @@
           <h3>Design &amp; colour</h3>
           <p class="muted">Ungalukku pudicha theme select pannunga. Choice save aagum.</p>
           <div class="theme-grid">
-            <button class="theme-choice" data-theme-choice="navy" type="button"><span class="swatch navy"></span>Navy Gold</button>
+            <button class="theme-choice" data-theme-choice="midnight" type="button"><span class="swatch navy"></span>Midnight Gold</button>
             <button class="theme-choice" data-theme-choice="emerald" type="button"><span class="swatch emerald"></span>Emerald</button>
             <button class="theme-choice" data-theme-choice="violet" type="button"><span class="swatch violet"></span>Violet</button>
             <button class="theme-choice" data-theme-choice="light" type="button"><span class="swatch light"></span>Light</button>
@@ -428,6 +431,6 @@
 
   <footer>Consistency + Conceptual Clarity + Accuracy + Speed = SSC Success</footer>
   <div id="toast" class="toast hidden" role="status"></div>
-  <script type="module" src="app.js?v=19"></script>
+  <script type="module" src="app.js?v=20"></script>
 </body>
 </html>

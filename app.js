@@ -78,7 +78,7 @@ function defaultState() {
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
-    settings: { mode: 12, theme: 'navy', examName: 'SSC CGL', examDate: '' },
+    settings: { mode: 12, theme: 'midnight', examName: 'SSC CGL', examDate: '' },
     checks: {},
     studySessions: [],
     revisions: [],
@@ -737,7 +737,8 @@ function renderHistory() {
 }
 
 function applyTheme() {
-  const theme = state.settings.theme || 'navy';
+  let theme = state.settings.theme || 'midnight';
+  if (theme === 'navy' || theme === 'violet') { theme = 'midnight'; state.settings.theme = 'midnight'; }
   document.documentElement.dataset.theme = theme;
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeChoice === theme);
@@ -1393,7 +1394,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=19').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=20').catch(() => {});
   }
 }
 
