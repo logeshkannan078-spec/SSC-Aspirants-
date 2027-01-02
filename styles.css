@@ -12,10 +12,12 @@ body{
     radial-gradient(900px 500px at 85% -10%,rgba(245,197,66,.18),transparent 60%),
     radial-gradient(800px 500px at -10% 20%,rgba(90,169,255,.16),transparent 60%),
     linear-gradient(180deg,var(--bg2),var(--bg));
-  min-height:100vh; opacity:1; transform:none; transition:opacity .35s ease,transform .35s ease;
+  min-height:100vh;
 }
-html.app-loading body{opacity:0;transform:translateY(6px)}
-html.app-leaving body{opacity:0;transform:translateY(6px);pointer-events:none}
+.topbar,.tabs,main{opacity:1;transform:none;transition:opacity .35s ease,transform .35s ease;
+}
+html.app-loading .topbar,html.app-loading .tabs,html.app-loading main{opacity:0;transform:translateY(6px)}
+html.app-leaving .topbar,html.app-leaving .tabs,html.app-leaving main{opacity:0;transform:translateY(6px);pointer-events:none}
 button,input,select,textarea{font:inherit}
 .topbar{
   position:sticky; top:0; z-index:20; display:flex; justify-content:space-between; gap:16px; align-items:center;
@@ -183,3 +185,12 @@ html[data-theme="light"] .item,html[data-theme="light"] .tab,html[data-theme="li
 @media(max-width:760px){.timer-hero{flex-direction:column;align-items:flex-start}.quick-timers{justify-content:flex-start}.calendar-day{min-height:58px;padding:6px}.timer-clock{font-size:32px}}
 
 .logo-img{object-fit:cover;padding:0;background:#0b1530}
+
+#loadingOverlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:linear-gradient(180deg,var(--bg2),var(--bg));opacity:0;visibility:hidden;transition:opacity .3s ease,visibility .3s}
+html.app-loading #loadingOverlay,html.app-leaving #loadingOverlay{opacity:1;visibility:visible}
+.loading-box{display:grid;justify-items:center;gap:16px;color:var(--text);font-weight:700}
+.loading-box img{width:84px;height:84px;border-radius:22px;box-shadow:var(--shadow);animation:loadingPulse 1.2s ease-in-out infinite}
+.loading-box p{margin:0;color:var(--muted)}
+.spinner{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--gold);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes loadingPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
