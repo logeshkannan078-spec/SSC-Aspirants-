@@ -115,6 +115,7 @@ function loadLocal() {
 
 let state = loadLocal();
 let selectedDate = localISO();
+let editingStudyId = null;
 let historyDate = localISO();
 let calendarCursor = localISO().slice(0, 7);
 let cloud = { ready: false, user: null, saveTimer: null, saveDoc: null };
@@ -429,7 +430,7 @@ function renderStudy() {
         <p>${esc(s.subject)} • ${fmtMins(s.minutes)}${s.questions ? ` • ${s.correct}/${s.questions} correct (${pct(s.correct, s.questions)}%)` : ''}</p>
         ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
       </div>
-      <div class="item-actions"><button class="icon-btn" data-delete-study="${s.id}" type="button">Delete</button></div>
+      <div class="item-actions"><button class="icon-btn" data-edit-study="${s.id}" type="button">Edit</button><button class="icon-btn" data-delete-study="${s.id}" type="button">Delete</button></div>
     </div>`).join('')
     : '<div class="empty">Indha date-la custom study record illa. Timetable time total-la add aayiruku.</div>';
 
@@ -481,7 +482,48 @@ function subjectAccuracy(subject) {
   return { correct, total, percent: pct(correct, total) };
 }
 
+function renderWeeklyReport() {
+  const today = localISO();
+  const dow = (parseISO(today).getDay() + 6) % 7; // Monday = 0
+  const from = addDays(today, -dow);
+  const to = addDays(from, 6);
+  $('weeklyRange').textContent = `${prettyDate(from)} – ${prettyDate(to)}`;
+  const total = minutesBetween(from, today);
+  const subjectMins = SUBJECTS.map((subject) => [subject, minutesBetween(from, today, subject)]);
+  const maxSubject = Math.max(1, ...subjectMins.map(([, mins]) => mins));
+  let bestDay = from; let bestMins = -1;
+  for (let i = 0; i <= dow; i += 1) {
+    const day = addDays(from, i); const mins = minutesOn(day);
+    if (mins > bestMins) { bestMins = mins; bestDay = day; }
+  }
+  const weekMocks = state.mocks.filter((m) => m.date >= from && m.date <= to);
+  const mockAvg = weekMocks.length
+    ? Math.round(weekMocks.reduce((sum, m) => sum + pct(Number(m.score), Number(m.totalMarks)), 0) / weekMocks.length) : 0;
+  const weakCounts = {};
+  (state.mistakes || []).filter((m) => m.date >= from && m.date <= to).forEach((m) => {
+    if (m.topic) weakCounts[m.topic] = (weakCounts[m.topic] || 0) + 1;
+  });
+  weekMocks.forEach((m) => String(m.weakTopics || '').split(',').map((x) => x.trim()).filter(Boolean)
+    .forEach((topic) => { weakCounts[topic] = (weakCounts[topic] || 0) + 1; }));
+  const weak = Object.entries(weakCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  $('weeklyReport').innerHTML = `
+    <div class="summary-strip">
+      <span class="pill">Total ${fmtMins(total)}</span>
+      <span class="pill">${fmtMins(total / (dow + 1))} / day average</span>
+      <span class="pill">Best day ${prettyDate(bestDay)} • ${fmtMins(bestMins)}</span>
+      <span class="pill">${weekMocks.length} mocks${weekMocks.length ? ` • Avg ${mockAvg}%` : ''}</span>
+    </div>
+    ${subjectMins.map(([subject, mins]) => `
+      <div class="bar-row"><span><span class="dot" style="background:${SUBJECT_COLORS[subject]}"></span>${subject}</span>
+        <span class="bar-track"><span class="bar-fill" style="display:block;width:${pct(mins, maxSubject)}%;background:${SUBJECT_COLORS[subject]}"></span></span>
+        <strong>${fmtMins(mins)}</strong></div>`).join('')}
+    ${weekMocks.length ? `<h4 class="subhead">Mock scores this week</h4>${weekMocks.sort((a,b)=>a.date.localeCompare(b.date)).map((m)=>`<p class="muted small">${prettyDate(m.date)} • ${esc(m.name || m.exam)} • <strong>${m.score}/${m.totalMarks} (${pct(Number(m.score), Number(m.totalMarks))}%)</strong></p>`).join('')}` : '<p class="muted small">Indha week mock score innum illa.</p>'}
+    <h4 class="subhead">Weak topics this week</h4>
+    <div class="chips">${weak.length ? weak.map(([topic, count]) => `<span class="chip">${esc(topic)} × ${count}</span>`).join('') : '<span class="muted">Weak topics innum record pannala.</span>'}</div>`;
+}
+
 function renderAnalytics() {
+  renderWeeklyReport();
   const today = localISO();
   const last7 = minutesBetween(addDays(today, -6), today);
   const last30 = minutesBetween(addDays(today, -29), today);
@@ -847,6 +889,26 @@ function bindEvents() {
       saveState('Theme changed ✓');
     }
 
+    const editStudy = event.target.closest('[data-edit-study]');
+    if (editStudy) {
+      const session = state.studySessions.find((x) => x.id === editStudy.dataset.editStudy);
+      if (session) {
+        editingStudyId = session.id;
+        const form = $('studyForm');
+        form.date.value = session.date;
+        form.subject.value = session.subject;
+        form.topic.value = session.topic || '';
+        form.hours.value = Math.floor((Number(session.minutes) || 0) / 60);
+        form.minutesPart.value = (Number(session.minutes) || 0) % 60;
+        form.notes.value = session.notes || '';
+        $('studyFormTitle').textContent = 'Edit study record';
+        $('studySubmitBtn').textContent = 'Update record';
+        $('cancelEditBtn').classList.remove('hidden');
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast('Record edit pannunga, apram Update record press pannunga');
+      }
+    }
+
     const delStudy = event.target.closest('[data-delete-study]');
     if (delStudy && confirm('Indha study session delete pannalama?')) {
       const session = state.studySessions.find((s) => s.id === delStudy.dataset.deleteStudy);
@@ -918,6 +980,14 @@ function bindEvents() {
 
   $('dashDate').addEventListener('change', (e) => { selectedDate = e.target.value || localISO(); renderAll(); });
   $('recordDate').addEventListener('change', renderStudy);
+  $('cancelEditBtn').addEventListener('click', () => {
+    editingStudyId = null;
+    const form = $('studyForm');
+    form.reset(); form.date.value = localISO(); form.createRevision.checked = true;
+    $('studyFormTitle').textContent = 'Add study session';
+    $('studySubmitBtn').textContent = 'Save session';
+    $('cancelEditBtn').classList.add('hidden');
+  });
   $('mode10').addEventListener('click', () => { state.settings.mode = 10; saveState('10-hour mode selected'); });
   $('mode12').addEventListener('click', () => { state.settings.mode = 12; saveState('12-hour mode selected'); });
 
@@ -926,6 +996,30 @@ function bindEvents() {
     const data = Object.fromEntries(new FormData(event.target));
     const minutes = (Number(data.hours) || 0) * 60 + (Number(data.minutesPart) || 0);
     if (!minutes) { toast('Hours / Minutes enter pannunga'); return; }
+    if (editingStudyId) {
+      const session = state.studySessions.find((x) => x.id === editingStudyId);
+      if (session) {
+        session.date = data.date; session.subject = data.subject;
+        session.topic = data.topic.trim(); session.minutes = minutes;
+        session.notes = data.notes.trim();
+      }
+      let revisionMsg = '';
+      if (data.topic.trim() && data.createRevision && ['Maths', 'English', 'GK', 'Reasoning'].includes(data.subject)) {
+        revisionMsg = addRevision(data.subject, data.topic.trim(), data.date, data.notes.trim())
+          ? ' • 1-4-7 revision created' : '';
+      }
+      editingStudyId = null;
+      $('studyFormTitle').textContent = 'Add study session';
+      $('studySubmitBtn').textContent = 'Save session';
+      $('cancelEditBtn').classList.add('hidden');
+      selectedDate = data.date;
+      $('recordDate').value = data.date;
+      event.target.reset();
+      event.target.date.value = localISO();
+      event.target.createRevision.checked = true;
+      saveState(`Study record updated ✓${revisionMsg}`);
+      return;
+    }
     state.studySessions.push({
       id: uid(), date: data.date, subject: data.subject, topic: data.topic.trim(),
       minutes, questions: 0, correct: 0, notes: data.notes.trim(),
@@ -1241,7 +1335,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=14').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=15').catch(() => {});
   }
 }
 
