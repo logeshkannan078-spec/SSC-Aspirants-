@@ -464,15 +464,6 @@ function renderMocks() {
     ? Math.round(mocks.reduce((s, m) => s + pct(Number(m.score), Number(m.totalMarks)), 0) / mocks.length)
     : 0;
   $('mockSummary').textContent = mocks.length ? `${mocks.length} mocks • Avg ${avg}%` : 'No mocks yet';
-  let lastImportUrl = '';
-  try { lastImportUrl = localStorage.getItem('sscDailyTrack.lastImportUrl') || ''; } catch {}
-  $('importBanner').innerHTML = lastImportUrl ? `<div class="empty" style="margin-bottom:12px">
-    <p><strong>Mock score indha browser-la save aayiduchu ✓</strong></p>
-    <p>Unga Daily Track home-screen app-la list varala-na, rendu separate browser storage. Indha link-a copy panni, Daily Track app open pandra browser-la paste panni open pannunga — score anga save aagum.</p>
-    <div class="item-actions" style="justify-content:flex-start">
-      <button class="btn gold" data-copy-import type="button">Copy import link</button>
-      <button class="btn ghost" data-dismiss-import type="button">Dismiss</button>
-    </div></div>` : '';
   $('mockList').innerHTML = mocks.length ? mocks.map(mockItem).join('')
     : '<div class="empty">First mock score add pannunga.</div>';
 }
@@ -918,16 +909,6 @@ function bindEvents() {
       }
     }
 
-    if (event.target.closest('[data-copy-import]')) {
-      const url = localStorage.getItem('sscDailyTrack.lastImportUrl') || '';
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(url).then(() => toast('Import link copy aayiduchu ✓')).catch(() => toast('Copy mudiyala, link-a long-press panni copy pannunga'));
-      } else toast('Copy mudiyala, link-a long-press panni copy pannunga');
-    }
-    if (event.target.closest('[data-dismiss-import]')) {
-      try { localStorage.removeItem('sscDailyTrack.lastImportUrl'); } catch {}
-      renderMocks();
-    }
     const delStudy = event.target.closest('[data-delete-study]');
     if (delStudy && confirm('Indha study session delete pannalama?')) {
       const session = state.studySessions.find((s) => s.id === delStudy.dataset.deleteStudy);
@@ -999,13 +980,6 @@ function bindEvents() {
 
   $('dashDate').addEventListener('change', (e) => { selectedDate = e.target.value || localISO(); renderAll(); });
   $('recordDate').addEventListener('change', renderStudy);
-  $('importLinkBtn').addEventListener('click', () => {
-    const value = $('importLinkInput').value.trim();
-    if (!value) { toast('Import link paste pannunga'); return; }
-    const ok = importMockData(parseImportText(value), '');
-    if (ok) $('importLinkInput').value = '';
-    else toast('Indha link-la mock score illa. Full import link paste pannunga');
-  });
   $('cancelEditBtn').addEventListener('click', () => {
     editingStudyId = null;
     const form = $('studyForm');
@@ -1419,7 +1393,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=18').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=19').catch(() => {});
   }
 }
 
