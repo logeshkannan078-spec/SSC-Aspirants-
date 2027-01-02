@@ -1307,6 +1307,56 @@ async function initFirebase() {
   }
 }
 
+function importMockFromUrl() {
+  const params = new URLSearchParams(location.search);
+  let raw = params.get('importMock') || params.get('mock') || '';
+  let data = null;
+  if (raw) {
+    try { data = JSON.parse(raw); } catch {
+      try { data = JSON.parse(decodeURIComponent(raw)); } catch { data = null; }
+    }
+  } else if (params.get('mockScore') || params.get('score')) {
+    data = Object.fromEntries(params.entries());
+  }
+  if (!data || typeof data !== 'object') return false;
+  const pick = (...keys) => { for (const k of keys) if (data[k] !== undefined && data[k] !== '') return data[k]; return ''; };
+  const num = (...keys) => Number(pick(...keys)) || 0;
+  const sourceId = String(pick('sourceId', 'attemptId', 'id') || '');
+  const source = String(pick('source', 'space', 'app') || 'Muse Mock Test');
+  const name = String(pick('name', 'testName', 'title', 'mockName') || source);
+  const score = num('score', 'mockScore', 'marks', 'obtainedMarks');
+  const totalMarks = num('totalMarks', 'total', 'maxMarks', 'outOf') || 100;
+  if (!name && !score) return false;
+  const dateRaw = String(pick('date', 'attemptedAt', 'completedAt', 'createdAt') || '');
+  const date = /^\d{4}-\d{2}-\d{2}/.test(dateRaw) ? dateRaw.slice(0, 10) : localISO();
+  const weakRaw = pick('weakTopics', 'weak', 'weakAreas');
+  const weakTopics = Array.isArray(weakRaw) ? weakRaw.join(', ') : String(weakRaw || '');
+  const dedupeKey = sourceId ? `${source}:${sourceId}` : '';
+  const already = dedupeKey
+    ? state.mocks.some((m) => m.sourceId === dedupeKey)
+    : state.mocks.some((m) => m.name === name && m.date === date && Number(m.score) === score && Number(m.totalMarks) === totalMarks);
+  history.replaceState(null, '', `${location.pathname}#mocks`);
+  switchTab('mocks');
+  if (already) { toast('Indha mock score already Daily Track-la iruku ✓'); return true; }
+  state.mocks.push({
+    id: uid(), sourceId: dedupeKey, date,
+    exam: String(pick('exam') || 'SSC / RRB'),
+    type: String(pick('type', 'mode') || 'Mock Test'),
+    subject: String(pick('subject') || 'All Subjects'),
+    name, score, totalMarks,
+    timeMinutes: num('timeMinutes', 'timeTakenMinutes', 'durationMinutes') || '',
+    attempted: num('attempted', 'attemptedCount'),
+    correct: num('correct', 'correctCount'),
+    wrong: num('wrong', 'wrongCount'),
+    skipped: num('skipped', 'skippedCount', 'unattempted'),
+    weakTopics,
+    notes: String(pick('notes') || `Imported from ${source}`),
+    createdAt: new Date().toISOString()
+  });
+  saveState('Mock score Daily Track-la save aayiduchu ✓');
+  return true;
+}
+
 function init() {
   const today = localISO();
   $('dashDate').value = today;
@@ -1322,6 +1372,7 @@ function init() {
   bindEvents();
   restoreTab();
   renderAll();
+  importMockFromUrl();
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('app-loading')));
   window.addEventListener('hashchange', restoreTab);
   setInterval(() => {
@@ -1335,7 +1386,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=15').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=16').catch(() => {});
   }
 }
 
