@@ -737,8 +737,7 @@ function renderHistory() {
 }
 
 function applyTheme() {
-  let theme = state.settings.theme || 'midnight';
-  if (theme === 'navy' || theme === 'violet') { theme = 'midnight'; state.settings.theme = 'midnight'; }
+  const theme = 'midnight'; state.settings.theme = 'midnight';
   document.documentElement.dataset.theme = theme;
   document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.themeChoice === theme);
@@ -1394,7 +1393,7 @@ function init() {
   window.addEventListener('offline', renderTimers);
   initFirebase();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js?v=21').catch(() => {});
+    navigator.serviceWorker.register('sw.js?v=22').catch(() => {});
   }
 }
 
